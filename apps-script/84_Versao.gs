@@ -1,13 +1,15 @@
 /**
- * @file Versão do backend e conferência com a implantação publicada (prompt 13.1).
+ * @file Versão do backend e conferência com a implantação publicada (prompt 13.1), e as ações
+ * "Sistema" da tela do admin.
  *
  * A constante muda a cada entrega. `sistema.ping` a devolve; `verificarSistema` chama a URL
  * publicada do Web App (`webapp.url`) e compara com a versão do editor, para pegar o caso
- * "colei o código e não fiz Implantar → Nova versão".
+ * "colei o código e não fiz Implantar → Nova versão". A tela do admin compara a do backend (que
+ * responde pela implantação publicada) com a do frontend.
  */
 
 /** Versão do backend (Apps Script). Trocar a cada entrega, junto da do frontend. */
-const VERSAO_BACKEND = '0.1.1';
+const VERSAO_BACKEND = '0.2.0';
 
 /**
  * @typedef {Object} VersaoPublicada
@@ -49,4 +51,25 @@ const compararVersoes = (editor, publicada) => {
     return { simbolo: '❌', texto: `Versões diferentes: editor ${editor}, publicada ${publicada.versao}. Faça Implantar → Gerenciar implantações → ✏️ → Nova versão` };
   }
   return { simbolo: '✅', texto: `Versão ${editor} no editor e na implantação publicada` };
+};
+
+/**
+ * `admin.versao`: versão do backend publicado e modo teste, para a tela do admin comparar com a do
+ * frontend.
+ * @param {Record<string, unknown>} _dados
+ * @param {ContextoAutenticado} contexto
+ * @returns {{backend: string, teste: boolean, horaServidor: string}}
+ */
+const acaoAdminVersao = (_dados, contexto) => ({
+  backend: VERSAO_BACKEND, teste: contexto.config.teste.ativo, horaServidor: formatarInstante(contexto.instante),
+});
+
+/**
+ * `admin.testarFalha`: provoca uma falha de sistema de propósito, para conferir o caminho do erro:
+ * a tela mostra o código curto e o mesmo ID de correlação aparece no log técnico e na aba Falhas.
+ * @returns {never}
+ * @throws {Error} Sempre.
+ */
+const acaoAdminTestarFalha = () => {
+  throw new Error('falha provocada pelo admin para testar o registro (sem efeito nos dados)');
 };

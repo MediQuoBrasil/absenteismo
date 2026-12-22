@@ -4,7 +4,8 @@ Cada incremento acrescenta casos às suítes e atualiza a contagem esperada abai
 
 | Incremento | `testarTudo()` | Página `/teste/` |
 |---|---|---|
-| 0 · Fundação e diagnóstico | **✅ 61/61** | **✅ 18/18** |
+| 0 · Fundação e diagnóstico | ✅ 61/61 | ✅ 18/18 |
+| 1 · Configuração, acessos, temas, login, bloqueio e desbloqueio | **✅ 97/97** | **✅ 36/36** |
 
 ---
 
@@ -21,7 +22,7 @@ Cada incremento acrescenta casos às suítes e atualiza a contagem esperada abai
 | 5 | Menu **Absenteísmo → Atualizar sistema** | Testes **✅ 61/61** e última linha **✅ Sistema atualizado (versão 0.1.1)** |
 | 6 | Menu **Absenteísmo → Verificar sistema** | Nenhum ❌; **✅ Versão 0.1.1 no editor e na implantação publicada**. ⚠️ só para OMS (se ainda sem credenciais), modo teste ou pausas |
 | 7 | Abrir `https://{endereço da Vercel}/teste/` | **✅ 18/18** e "Frontend 0.1.1" no topo |
-| 8 | Abrir `https://{endereço da Vercel}/` e `https://{endereço da Vercel}/{código da aba Empresas}` | As duas abrem a página MediQuo "Gestão de atestados", sem login e sem erro 404. O login no tema da empresa chega no Incremento 1 |
+| 8 | Abrir `https://{endereço da Vercel}/` | Página MediQuo "Gestão de atestados", sem login e sem erro 404 (o `/{código}` passou a abrir o login no Incremento 1) |
 | 9 | Planilha **Absenteísmo · Logs {ano}**, aba **Eventos** | Linhas `Instalação` e `Menu: …` com o seu e-mail |
 | 10 | Menu **Pausar ou retomar lembretes** duas vezes | `pausa.lembretes` vai a `sim` e volta a `nao`; o Verificar mostra ⚠️ enquanto estiver `sim` |
 
@@ -80,6 +81,73 @@ Ocupam a agenda real da médica por alguns segundos e mandam WhatsApp ao telefon
 
 5. Me mande o Registro de execução.
 6. **Depois:** apague todas as propriedades `DIAG_…`, volte `teste.ativo = nao` e **Recarregar configuração**.
+
+## Incremento 1 · Configuração, empresas, acessos, temas, login, bloqueio e desbloqueio
+
+Dados de teste: use o **modo teste** (`teste.ativo = sim`), para as sessões, bloqueios e colaboradores de teste ficarem na planilha **[TESTE] Absenteísmo · Estado**. Pessoas fictícias ou você mesmo, nunca um colaborador de cliente.
+
+### 1.1 Atualizar
+
+| # | O que fazer | Esperado |
+|---|---|---|
+| 1 | Criar os **6 arquivos novos** e substituir o conteúdo dos **12 alterados** (lista no `CONFIGURACAO.md`, passo 2) | São 30 `.gs` |
+| 2 | Menu **Absenteísmo → Atualizar sistema** | Testes **✅ 97/97** e última linha **✅ Sistema atualizado (versão 0.2.0)** |
+| 3 | **Implantar → Gerenciar implantações → ✏️ → Nova versão** | — |
+| 4 | Menu **Verificar sistema** | Nenhum ❌; **✅ Versão 0.2.0 no editor e na implantação publicada**; linha **Acessos ativos** com as contagens |
+| 5 | Recarregar a planilha (F5) | O menu ganhou **Desbloquear CPF…** e **Encerrar sessões…** |
+| 6 | Abrir `https://{endereço da Vercel}/teste/` | **✅ 36/36** e "Frontend 0.2.0" |
+
+### 1.2 Preparar os dados de teste
+
+1. **Temas:** cole as linhas de tema da Koch e da UnidaSul (estão no projeto do Claude, fora do GitHub) e o ID da logo de cada uma no Drive (`CONFIGURACAO.md`, passo 6).
+2. **Acessos:** uma linha para você como **ADMIN**, uma como **MEDICA** e uma como **RH** da primeira empresa (pode ser o mesmo CPF nas três; o papel muda a linha). Sem código por enquanto.
+3. **Colaboradores** (só até o Incremento 2, que traz o cadastro): na planilha **[TESTE] Absenteísmo · Estado**, aba **Colaboradores**, uma linha por pessoa de teste:
+
+| ID | Empresa | CPF | Nome | Nascimento | Telefone | Unidade | Ativo |
+|---|---|---|---|---|---|---|---|
+| `t1` | ID da empresa (ex.: `koch`) | CPF de teste, 11 números | Nome | `dd/mm/aaaa` | `34997758727` | qualquer | `sim` |
+
+4. Menu **Recarregar configuração**: deve dizer "Configuração válida" sem ⚠️ (se aparecer ⚠️, a mensagem diz a linha e o problema).
+
+### 1.3 Roteiro no navegador
+
+Use uma janela anônima para cada pessoa quando precisar de duas sessões ao mesmo tempo.
+
+| # | O que fazer | Esperado (aceite) |
+|---|---|---|
+| 1 | Abrir `/{código do colaborador}` da empresa com aparência **MediQuo** | Login roxo MediQuo, só CPF e data de nascimento |
+| 2 | `/admin` → entrar → aba **Aparência** → "Cores e logo da {empresa}" | Vale na hora, sem deploy |
+| 3 | Recarregar `/{código do colaborador}` e `/{código do RH}` | Os dois abrem com as cores e a logo da empresa; o do RH tem o campo **Código de acesso** |
+| 4 | Abrir `/{código do colaborador}` da **outra** empresa e entrar com o colaborador da primeira | "Não foi possível entrar…" com **(código XXXXXXXX)**, sem contar tentativa |
+| 5 | Abrir `/qualquer-coisa` | Mesmo login, em MediQuo, sem dizer que o endereço está errado; nenhum login funciona |
+| 6 | No endereço certo, errar a data de nascimento 3 vezes | 1ª e 2ª: "Não foi possível entrar"; 3ª: **"Acesso bloqueado depois de 3 tentativas erradas. Fale com o RH…"**; a data certa também não entra |
+| 7 | Entrar no `/{código do RH}` com o seu CPF | Entra (o bloqueio do colaborador não tranca o da equipe) |
+| 8 | No RH, aba **Aparência** → MediQuo | A tela do RH muda na hora; o login do colaborador, ao recarregar, abre em MediQuo. Volte para a da empresa |
+| 9 | `/admin` → aba **Acessos** | O colaborador aparece em **CPFs bloqueados** com o CPF mascarado. **Desbloquear → Confirmar desbloqueio** |
+| 10 | Entrar como o colaborador | Entra: "Olá, {primeiro nome}" |
+| 11 | Fechar o navegador inteiro, abrir de novo `/{código do colaborador}` | Continua logado |
+| 12 | Com o colaborador logado, errar 3 vezes a data **em outra janela anônima** | Bloqueia o login novo; a janela já logada continua funcionando ao recarregar (o bloqueio não derruba sessão aberta). Desbloqueie de novo pelo admin |
+| 13 | `/admin` → **Acessos** → na sua linha de **Médica**: **Gerar código → Confirmar código** | Mostra o código de 6 números uma única vez |
+| 14 | `/saude` sem o código | "Não foi possível entrar" (conta tentativa) |
+| 15 | `/saude` com o código | Entra: "{nome} · Medicina do trabalho" |
+| 16 | `/admin` → **Sessões** → empresa → **Encerrar sessões → Confirmar** | "N sessão(ões) encerrada(s)". O colaborador e o RH, ao recarregar ou clicar em algo, voltam ao login com "Sua sessão terminou" |
+| 17 | Aba **Acessos** da planilha: mude a sua linha de RH para `Ativo = nao` | O RH logado cai na próxima ação. Volte para `sim` |
+| 18 | **Sair** em cada frente | Volta ao login; o token antigo não vale mais |
+| 19 | `/admin` → aba **Sistema** | Frontend e backend **0.2.0**, ✅ |
+| 20 | `/admin` → **Sistema → Provocar uma falha** | "Falha inesperada. Tente novamente. **(código XXXXXXXX)**". Na planilha **[TESTE] Absenteísmo · Logs {ano}**, aba **Falhas**, uma linha cujo ID de correlação começa com esses 8 caracteres (em minúsculas), origem `servidor`, etapa `http/admin.testarFalha`. Em **Execuções**, o mesmo ID no erro, com a pilha |
+| 21 | Aba **Eventos** da planilha de logs | Linhas `Login` (com o resultado de cada tentativa), `Desbloqueio`, `Aparência`, `Código de acesso gerado`, `Encerrar sessões`, `Sair`. Nenhuma com data de nascimento, código de acesso ou token |
+| 22 | Menu **Desbloquear CPF…** e **Encerrar sessões…** | Funcionam pela planilha (o caminho quando o próprio admin está bloqueado) |
+
+### 1.4 Prazos da sessão (sem esperar 48 h)
+
+O prazo é conferido no servidor a cada chamada e na tela a cada minuto. Para conferir sem esperar:
+
+1. Entre como RH. Na planilha **[TESTE] Absenteísmo · Estado**, aba **Sessoes**, ache a linha mais nova com papel `RH` e mude **Expira em** para alguns minutos atrás.
+2. Menu **Recarregar configuração** (ele também faz o sistema reler as sessões da planilha).
+3. Recarregue a página do RH: volta ao login. O mesmo vale para médica e admin (12 h).
+4. A linha do colaborador não tem **Expira em**: não expira.
+
+Os prazos de 48 h e 12 h também estão no `testarTudo()` (suíte "Sessão por papel").
 
 ## Se algo não sair como esperado
 

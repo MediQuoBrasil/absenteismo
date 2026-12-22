@@ -3,11 +3,12 @@
  *
  * Ninguém vê o console do celular do colaborador, então o navegador manda ao servidor só campos
  * fixos e validados aqui: etapa, código, tempo, método, navegador e sistema, versão do frontend e
- * o ID de correlação da requisição. Nunca texto livre nem valor lido do atestado.
+ * o ID de correlação. Nunca texto livre nem valor lido do atestado.
  *
- * Quem pode: sessão válida (a partir do Incremento 1) ou, sem sessão, um código de endereço válido
- * de empresa ativa, da mesma frente. Limite: 60 registros por código (ou sessão) a cada 10 minutos.
- * Tudo vai para o log técnico; as falhas vão também para a aba Falhas do ano.
+ * Quem pode: sessão válida ou, sem sessão, um código de endereço válido de empresa ativa, da mesma
+ * frente. Limite: 60 registros por código (ou sessão) a cada 10 minutos. Tudo vai para o log
+ * técnico; as falhas vão também para a aba Falhas do ano. `cidOrigem` (Incremento 1) é o ID da ação
+ * que falhou no navegador: com ele, a linha da aba Falhas tem o mesmo ID mostrado na tela.
  */
 
 /**
@@ -22,6 +23,7 @@ const LOG_CLIENTE = Object.freeze({
   METODOS: Object.freeze(['', 'texto', 'ocr', 'misto']),
   CAMPOS: Object.freeze([
     'frente', 'codigoEndereco', 'tipo', 'etapa', 'codigo', 'ms', 'metodo', 'navegador', 'sistema', 'versaoFrontend',
+    'cidOrigem',
   ]),
   PADRAO_ETAPA: /^[a-z][a-z0-9_.-]{1,40}$/,
   PADRAO_CODIGO: /^[A-Z][A-Z0-9_]{1,40}$/,
@@ -42,6 +44,7 @@ const LOG_CLIENTE = Object.freeze({
  * @property {string} navegador
  * @property {string} sistema
  * @property {string} versaoFrontend
+ * @property {string} cidOrigem       ID da ação que falhou ('' se não houver).
  */
 
 /**
@@ -67,6 +70,7 @@ const validarLogCliente = (dados) => {
     navegador: texto('navegador'),
     sistema: texto('sistema'),
     versaoFrontend: texto('versaoFrontend'),
+    cidOrigem: texto('cidOrigem'),
   };
   if (!L.FRENTES.includes(registro.frente)) throw invalido('frente');
   if (!L.TIPOS.includes(registro.tipo)) throw invalido('tipo');
@@ -80,6 +84,7 @@ const validarLogCliente = (dados) => {
   if (registro.codigoEndereco !== '' && !PADROES_CONFIG.CODIGO_ENDERECO.test(registro.codigoEndereco)) {
     throw invalido('codigoEndereco');
   }
+  if (registro.cidOrigem !== '' && !PADROES_REQUISICAO.CID.test(registro.cidOrigem)) throw invalido('cidOrigem');
   return /** @type {RegistroCliente} */ (registro);
 };
 
@@ -90,13 +95,21 @@ const validarLogCliente = (dados) => {
  */
 
 /**
- * Quem está registrando? Sem sessão, exige código de endereço válido da mesma frente (pura).
+ * Quem está registrando? Com sessão válida, ela; sem sessão, exige código de endereço válido da
+ * mesma frente (pura).
  * @param {ConfigSistema} config
  * @param {RegistroCliente} registro
+ * @param {Sessao|null} [sessao]
  * @returns {OrigemCliente}
  * @throws {ErroApp} NAO_AUTORIZADO.
  */
-const autorizarLogCliente = (config, registro) => {
+const autorizarLogCliente = (config, registro, sessao = null) => {
+  if (sessao !== null) {
+    return {
+      empresa: sessao.empresa === ESCOPO_TODAS ? '' : sessao.empresa,
+      chaveLimite: `${LOG_CLIENTE.PREFIXO_LIMITE}s${sessao.hash.slice(0, 24)}`,
+    };
+  }
   const endereco = registro.codigoEndereco === '' ? undefined : config.enderecos[registro.codigoEndereco];
   if (!endereco || endereco.frente !== registro.frente) {
     throw new ErroApp(CODIGOS_ERRO.NAO_AUTORIZADO, 'log.cliente sem sessão nem código de endereço válido');
@@ -117,12 +130,22 @@ const autorizarLogCliente = (config, registro) => {
 const acaoLogCliente = (dados, contexto) => {
   const registro = validarLogCliente(dados);
   const config = obterConfig();
-  const origem = autorizarLogCliente(config, registro);
+  let sessao = null;
+  if (SESSAO.PADRAO_TOKEN.test(contexto.token)) {
+    try {
+      sessao = conferirSessao(config, REQUISITOS.QUALQUER, contexto.token, contexto.endereco, contexto.instante);
+    } catch (erro) {
+      if (!(erro instanceof ErroApp) || erro.codigo !== CODIGOS_ERRO.SESSAO_INVALIDA) throw erro;
+    }
+  }
+  const origem = autorizarLogCliente(config, registro, sessao);
   if (!consumirLimite(origem.chaveLimite, LOG_CLIENTE.LIMITE, LOG_CLIENTE.JANELA_S)) {
     throw new ErroApp(CODIGOS_ERRO.LIMITE_REGISTROS, 'limite do log.cliente');
   }
+  const cid = registro.cidOrigem || contexto.cid;
   const campos = {
-    cid: contexto.cid,
+    cid,
+    cidEnvio: contexto.cid,
     empresa: origem.empresa,
     frente: registro.frente,
     tipo: registro.tipo,
@@ -136,7 +159,7 @@ const acaoLogCliente = (dados, contexto) => {
   logTecnico(registro.tipo === 'falha' ? 'warn' : 'info', 'navegador', registro.etapa, campos);
   if (registro.tipo === 'falha') {
     registrarFalha(config, {
-      cid: contexto.cid,
+      cid,
       instante: contexto.instante,
       origem: 'navegador',
       etapa: `${registro.frente}/${registro.etapa}`,

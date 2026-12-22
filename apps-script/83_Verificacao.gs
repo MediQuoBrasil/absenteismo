@@ -15,6 +15,7 @@ const FUNCOES_DE_ENTRADA = Object.freeze([
   'testarIntegracoes', 'diagnosticarIntegracoes', 'aoMudarConfiguracao', 'gatilhoDiario',
   'menuAtualizarSistema', 'menuRecarregarConfiguracao', 'menuRodarTestes', 'menuVerificarSistema',
   'menuDiagnosticarIntegracoes', 'menuAlternarPausaLembretes', 'menuAlternarPausaReconciliacao',
+  'menuDesbloquearCpf', 'menuEncerrarSessoes',
 ]);
 
 /**
@@ -33,6 +34,12 @@ const SENTINELAS_DE_ARQUIVO = Object.freeze([
   ['07_ModoTeste', () => typeof idsDoModo],
   ['08_Estado', () => typeof lerTabela],
   ['09_Escopo', () => typeof lerComEscopo],
+  ['10_Acessos', () => typeof lerAcessosConfig],
+  ['11_Auth', () => typeof exigirSessao],
+  ['12_Bloqueio', () => typeof contarTentativa],
+  ['13_Sessao', () => typeof lerSessao],
+  ['14_Empresas', () => typeof temaDaEmpresa],
+  ['20_Colaboradores', () => typeof buscarColaboradorParaLogin],
   ['35_Plataformas', () => typeof reconhecerLink],
   ['51_AgendaZap', () => typeof chamarAgendaZap],
   ['70_LogNegocio', () => typeof registrarEvento],
@@ -79,6 +86,22 @@ const conferirAbasEstado = (ss) => Object.keys(CABECALHOS_ESTADO).filter((nome) 
   const atual = aba.getRange(1, 1, 1, cabecalho.length).getDisplayValues()[0];
   return atual.some((celula, i) => celula !== cabecalho[i]);
 });
+
+/**
+ * Resumo dos acessos de equipe (pura): quantos por papel, falta de admin e quem da médica ou do
+ * admin está sem código (pelo ID da linha, sem nome nem CPF).
+ * @param {ConfigSistema} config
+ * @returns {Array<[string, string]>}
+ */
+const linhasDosAcessos = (config) => {
+  const ativos = config.acessos.filter((a) => a.ativo);
+  const contar = (papel) => ativos.filter((a) => a.papel === papel).length;
+  const semCodigo = ativos.filter((a) => a.papel !== PAPEIS.RH && a.codigo === '').map((a) => a.id);
+  const linhas = [['✅', `Acessos ativos: ${contar(PAPEIS.RH)} RH, ${contar(PAPEIS.MEDICA)} médica, ${contar(PAPEIS.ADMIN)} admin`]];
+  if (contar(PAPEIS.ADMIN) === 0) linhas.push(['⚠️', 'Nenhum admin ativo na aba Acessos: ninguém desbloqueia CPF pelo site']);
+  if (semCodigo.length > 0) linhas.push(['⚠️', `Médica ou admin sem código de acesso (recomendado gerar): ${semCodigo.join(', ')}`]);
+  return linhas;
+};
 
 /**
  * Executa a verificação e devolve as linhas.
@@ -128,6 +151,8 @@ const verificarSistemaComResultado = () => {
     if (cfg.teste.ativo) item('⚠️', `Modo teste ligado (telefones: ${cfg.teste.telefones.map(mascararTelefone).join(', ')})`);
     if (cfg.pausas.lembretes) item('⚠️', 'Lembretes pausados');
     if (cfg.pausas.reconciliacao) item('⚠️', 'Reconciliação pausada');
+    cfg.avisos.forEach((aviso) => item('⚠️', aviso));
+    linhasDosAcessos(cfg).forEach(([simbolo, texto]) => item(simbolo, texto));
 
     tentar('Planilha de Estado', () => {
       const problemas = conferirAbasEstado(planilhaEstado(cfg));

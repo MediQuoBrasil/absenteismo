@@ -1,20 +1,21 @@
 /**
  * @file Entrada do Web App: valida a requisição e despacha a ação.
  *
- * Origem: nf-mediquo/apps-script/03_Http.gs. Mudou: registro de ações deste produto (no
- * Incremento 0, `sistema.ping` e `log.cliente`), versão do backend no ping, papel e empresa no
- * log técnico de toda ação (vêm da sessão a partir do Incremento 1).
+ * Origem: nf-mediquo/apps-script/03_Http.gs. Mudou: registro de ações deste produto com o papel
+ * exigido de cada uma, versão do backend no ping, endereço da página no envelope (a sessão fica presa
+ * a ele), papel e empresa no log técnico de toda ação e falha de sistema também na aba Falhas.
  *
  * POST (corpo JSON, enviado como text/plain pelo navegador para evitar preflight CORS):
- *   `{acao, dados, cid, sessao}`
+ *   `{acao, dados, cid, sessao, endereco}`
  *   - `acao`: nome registrado em `obterAcoes` (ex.: 'sistema.ping').
  *   - `dados`: objeto da ação (opcional).
  *   - `cid`: ID de correlação (UUID) gerado pelo navegador a cada ação, repetido em todos os logs.
  *   - `sessao`: token da sessão (opcional; 64 hex).
+ *   - `endereco`: código do endereço da página (`/{código}`, D28), ou ausente em `/saude/` e `/admin/`.
  * GET: o mesmo `sistema.ping` (usado por `verificarSistema` para comparar versões).
  *
  * Sempre responde 200; o resultado vai no corpo `{ok, codigo, dados|mensagem}`. Nada do que chega
- * é confiável: papel, empresa e pessoa vêm sempre da sessão guardada no servidor (Incremento 1).
+ * é confiável: papel, empresa e pessoa vêm sempre da sessão guardada no servidor.
  */
 
 /**
@@ -41,6 +42,7 @@ const PADROES_REQUISICAO = Object.freeze({
  * @property {Record<string, unknown>} dados
  * @property {string} cid
  * @property {string} sessao   Token ('' quando não enviado).
+ * @property {string} endereco Código do endereço, normalizado ('' quando não enviado).
  */
 
 /**
@@ -48,6 +50,7 @@ const PADROES_REQUISICAO = Object.freeze({
  * @property {string} cid       ID de correlação.
  * @property {number} instante  Relógio do Apps Script no recebimento (ms).
  * @property {string} token     Token da sessão enviado ('' se nenhum).
+ * @property {string} endereco  Código do endereço da página ('' se nenhum).
  */
 
 /**
@@ -65,7 +68,7 @@ const PADROES_REQUISICAO = Object.freeze({
 /**
  * @typedef {Object} RegistroAcao
  * @property {Acao} executar
- * @property {string|null} sessao  Requisito de sessão (Incremento 1), ou `null` (ação pública).
+ * @property {string|null} sessao  Um de REQUISITOS (11_Auth.gs), ou `null` (ação pública).
  */
 
 /**
@@ -82,7 +85,10 @@ function doPost(e) {
  * @returns {GoogleAppsScript.Content.TextOutput}
  */
 function doGet() {
-  return responderJson({ ok: true, codigo: 'OK', dados: acaoPing({}, { cid: 'get', instante: Date.now(), token: '' }) });
+  const contexto = {
+    cid: 'get', instante: Date.now(), token: '', endereco: '',
+  };
+  return responderJson({ ok: true, codigo: 'OK', dados: acaoPing({}, contexto) });
 }
 
 /**
@@ -101,6 +107,18 @@ const responderJson = (resposta) => ContentService
 const obterAcoes = () => Object.freeze({
   'sistema.ping': { executar: acaoPing, sessao: null },
   'log.cliente': { executar: acaoLogCliente, sessao: null },
+  'inicio.abrir': { executar: acaoInicioAbrir, sessao: null },
+  'colab.login': { executar: acaoColabLogin, sessao: null },
+  'equipe.login': { executar: acaoEquipeLogin, sessao: null },
+  'auth.sair': { executar: acaoSair, sessao: null },
+  'gestao.aparencia': { executar: acaoGestaoAparencia, sessao: REQUISITOS.GESTAO },
+  'admin.acessos': { executar: acaoAdminAcessos, sessao: REQUISITOS.ADMIN },
+  'admin.gerarCodigo': { executar: acaoAdminGerarCodigo, sessao: REQUISITOS.ADMIN },
+  'admin.bloqueados': { executar: acaoAdminBloqueados, sessao: REQUISITOS.ADMIN },
+  'admin.desbloquear': { executar: acaoAdminDesbloquear, sessao: REQUISITOS.ADMIN },
+  'admin.encerrarSessoes': { executar: acaoAdminEncerrarSessoes, sessao: REQUISITOS.ADMIN },
+  'admin.versao': { executar: acaoAdminVersao, sessao: REQUISITOS.ADMIN },
+  'admin.testarFalha': { executar: acaoAdminTestarFalha, sessao: REQUISITOS.ADMIN },
 });
 
 /**
@@ -136,15 +154,50 @@ const lerRequisicao = (e) => {
   }
   const dados = bruto && bruto.dados !== undefined ? bruto.dados : {};
   const sessao = bruto && bruto.sessao !== undefined && bruto.sessao !== null ? bruto.sessao : '';
+  const enderecoBruto = bruto && bruto.endereco !== undefined && bruto.endereco !== null ? bruto.endereco : '';
+  const endereco = typeof enderecoBruto === 'string' ? normalizarCodigoEndereco(enderecoBruto) : null;
   const valida = bruto !== null && typeof bruto === 'object'
     && typeof bruto.acao === 'string' && PADROES_REQUISICAO.ACAO.test(bruto.acao)
     && typeof bruto.cid === 'string' && PADROES_REQUISICAO.CID.test(bruto.cid)
     && dados !== null && typeof dados === 'object' && !Array.isArray(dados)
-    && typeof sessao === 'string' && (sessao === '' || PADROES_REQUISICAO.SESSAO.test(sessao));
+    && typeof sessao === 'string' && (sessao === '' || PADROES_REQUISICAO.SESSAO.test(sessao))
+    && typeof endereco === 'string' && (endereco === '' || PADROES_CONFIG.CODIGO_ENDERECO.test(endereco));
   if (!valida) throw new ErroApp(CODIGOS_ERRO.REQUISICAO_INVALIDA, 'requisição fora do formato');
   return {
-    acao: bruto.acao, dados, cid: bruto.cid, sessao,
+    acao: bruto.acao, dados, cid: bruto.cid, sessao, endereco,
   };
+};
+
+/**
+ * Falha de sistema (não é recusa de negócio): vai também para a aba Falhas.
+ * @param {unknown} erro
+ * @returns {boolean}
+ */
+const ehFalhaDeSistema = (erro) => !(erro instanceof ErroApp)
+  || erro.codigo === CODIGOS_ERRO.ERRO_INTERNO || erro.codigo === CODIGOS_ERRO.LOCK_INDISPONIVEL;
+
+/**
+ * Registra a falha de sistema na aba Falhas do ano, com o mesmo ID de correlação. Nunca lança.
+ * @param {{cid: string, acao: string}} contexto
+ * @param {unknown} erro
+ * @param {number} instante
+ * @returns {void}
+ */
+const registrarFalhaServidor = (contexto, erro, instante) => {
+  try {
+    const e = erro instanceof Error ? erro : new Error(String(erro));
+    registrarFalha(obterConfig(), {
+      cid: contexto.cid,
+      instante,
+      origem: 'servidor',
+      etapa: `http/${contexto.acao}`,
+      codigo: e instanceof ErroApp ? e.codigo : CODIGOS_ERRO.ERRO_INTERNO,
+      mensagem: `${e.name}: ${e.message}`,
+      tentativas: 1,
+    });
+  } catch (falha) {
+    logErroTecnico('http', 'falha de sistema sem registro na aba Falhas', falha, { cid: contexto.cid });
+  }
 };
 
 /**
@@ -189,13 +242,21 @@ const tratarRequisicao = (e) => {
     }
     logTecnico('info', 'http', 'ação iniciada', contexto);
     const registro = acoes[requisicao.acao];
+    const base = {
+      cid: requisicao.cid, instante, token: requisicao.sessao, endereco: requisicao.endereco,
+    };
+    let acao = base;
     if (registro.sessao !== null) {
-      throw new ErroApp(CODIGOS_ERRO.SESSAO_INVALIDA, 'sessões chegam no Incremento 1');
+      const autenticado = exigirSessao(registro.sessao, requisicao.sessao, requisicao.endereco, instante);
+      contexto.papel = autenticado.sessao.papel;
+      contexto.empresa = autenticado.sessao.empresa;
+      acao = { ...base, ...autenticado };
     }
-    const dados = registro.executar(requisicao.dados, { cid: requisicao.cid, instante, token: requisicao.sessao });
+    const dados = registro.executar(requisicao.dados, acao);
     logTecnico('info', 'http', 'ação concluída', { ...contexto, codigo: 'OK', ms: Date.now() - instante });
     return { ok: true, codigo: 'OK', dados };
   } catch (erro) {
+    if (ehFalhaDeSistema(erro)) registrarFalhaServidor(contexto, erro, instante);
     return respostaDeErro(erro, { ...contexto, ms: Date.now() - instante });
   }
 };

@@ -16,16 +16,18 @@ Passo a passo para quem não programa. Tudo se faz pelo navegador: editor do App
 3. Volte ao **Editor** (`< >`). Cole o conteúdo de `apps-script/appsscript.json` no arquivo `appsscript.json`.
 4. Crie um arquivo de script (**+ → Script**) para cada `.gs` da pasta `apps-script/`, **com o mesmo nome** (sem o `.gs`; o editor acrescenta) e **nesta ordem**, colando o conteúdo de cada um. Apague o `Código.gs` que vem vazio.
 
-| Arquivo | Novo no Incremento 0 |
-|---|---|
-| 00_Config, 01_Cache, 02_Lock, 03_Http, 04_Erros, 05_Texto, 06_Cripto, 07_ModoTeste, 08_Estado, 09_Escopo | todos |
-| 35_Plataformas | sim |
-| 51_AgendaZap | sim |
-| 70_LogNegocio, 71_LogTecnico, 72_LogCliente | todos |
-| 80_Gatilhos, 81_Menu, 82_Instalacao, 83_Verificacao, 84_Versao | todos |
-| 90_Testes, 91_TestesIntegracao, 93_Diagnostico, 94_Cid11 | todos |
+| Arquivo | Incremento 0 | Incremento 1 |
+|---|---|---|
+| 00_Config, 01_Cache, 02_Lock, 03_Http, 04_Erros, 05_Texto, 06_Cripto, 07_ModoTeste, 08_Estado, 09_Escopo | novos | alterados: 00, 03, 04, 05, 09 |
+| 10_Acessos, 11_Auth, 12_Bloqueio, 13_Sessao, 14_Empresas | — | **novos** |
+| 20_Colaboradores | — | **novo** |
+| 35_Plataformas | novo | — |
+| 51_AgendaZap | novo | — |
+| 70_LogNegocio, 71_LogTecnico, 72_LogCliente | novos | alterado: 72 |
+| 80_Gatilhos, 81_Menu, 82_Instalacao, 83_Verificacao, 84_Versao | novos | alterados: todos |
+| 90_Testes, 91_TestesIntegracao, 93_Diagnostico, 94_Cid11 | novos | alterado: 90 |
 
-São **24 arquivos `.gs`**. Se faltar algum, o `verificarSistema` aponta qual.
+São **30 arquivos `.gs`**. Num incremento, crie só os novos e substitua o conteúdo inteiro dos alterados. Se faltar algum, o `verificarSistema` aponta qual.
 
 ## 3. Propriedades do script (segredos)
 
@@ -60,11 +62,11 @@ São **24 arquivos `.gs`**. Se faltar algum, o `verificarSistema` aponta qual.
 
 **A cada código novo colado:** Implantar → **Gerenciar implantações** → ✏️ → Versão: **Nova versão** → Implantar. A URL não muda. Se esquecer, o `verificarSistema` mostra ❌ "Versões diferentes".
 
-## 6. Empresas e serviços do AgendaZap
+## 6. Empresas, temas, acessos e serviços do AgendaZap
 
-As linhas com os nomes das empresas e os códigos de endereço **não vão para o GitHub**: são coladas direto na planilha.
+As linhas com os nomes das empresas, os códigos de endereço, os temas e os acessos **não vão para o GitHub**: são coladas direto na planilha.
 
-- **Empresas:** ID (minúsculas, sem espaço, ex.: `empresa-a`), nome, código do colaborador, código do RH, aparência (`mediquo` até a empresa escolher), tema, **ID do serviço** e **ID do atendente** da consulta no AgendaZap, ativa (`sim`/`nao`).
+- **Empresas:** ID (minúsculas, sem espaço, ex.: `empresa-a`), nome, código do colaborador, código do RH, aparência (`empresa` ou `mediquo`; vazio vale `mediquo`), tema (o **ID da linha na aba Temas**), **ID do serviço** e **ID do atendente** da consulta no AgendaZap, ativa (`sim`/`nao`). A aparência também é trocada pelo RH (aba Aparência) e pelo admin, e a troca grava nesta coluna.
 - **Alertas:** uma linha por empresa para o lembrete: tipo `LEMBRETE`, empresa, tipo de destinatário `COLABORADOR`, **ID do serviço** e **ID do atendente** do lembrete no AgendaZap, horário `09:00`, ativo `sim`.
 
 **Serviço e atendente vão pelo ID numérico** do AgendaZap (`id_servico`, `id_atendente`), nunca pelo nome. Célula com nome é ignorada. O `diagnosticarIntegracoes` mostra o nome ao lado de cada ID para conferir.
@@ -80,9 +82,52 @@ As linhas com os nomes das empresas e os códigos de endereço **não vão para 
 - Cada código só pode existir uma vez em toda a aba, somando as duas colunas e todas as empresas.
 - Não use `assets`, `teste`, `saude`, `admin`, `api` nem `index`: são endereços do próprio site.
 - Barra no fim é aceita no navegador: `/rh/` abre o mesmo que `/rh`.
-- Até o Incremento 1, o endereço abre a página neutra MediQuo; depois abre o login no tema da empresa.
+- O endereço abre o login já no tema escolhido pela empresa (a aparência). Código que não existe abre o mesmo login em MediQuo, e nenhum login funciona nele.
 
-Depois: menu **Absenteísmo → Recarregar configuração**.
+### Temas (aba Temas)
+
+Uma linha por tema de empresa. O tema MediQuo é o do site e não entra aqui.
+
+| Coluna | O que vai |
+|---|---|
+| ID | minúsculas, sem espaço (ex.: `koch`). É o que vai na coluna **Tema** da aba Empresas |
+| Nome | só para você reconhecer |
+| Tokens (JSON) | a linha de tokens que mando à parte (uma célula, um JSON só). Todos os tokens precisam estar lá; valor fora do formato faz a empresa ficar em MediQuo |
+| ID da logo no Drive | suba a logo recortada (PNG, JPG, WebP ou SVG, **até 64 KB**) no Drive **desta conta**, botão direito → Compartilhar → Copiar link; o ID é o trecho entre `/d/` e `/view`. Não precisa compartilhar com ninguém |
+
+Tema inválido ou logo inacessível nunca impedem o acesso: a empresa fica em MediQuo e o problema aparece como ⚠️ no **Recarregar configuração** e no **Verificar sistema**.
+
+### Acessos (aba Acessos)
+
+Uma linha por pessoa **e papel** (a mesma pessoa como RH e admin são duas linhas).
+
+| Coluna | O que vai |
+|---|---|
+| ID | curto, sem espaço (ex.: `ana-rh`). Não muda depois: as sessões são ligadas a ele |
+| Nome | nome completo (aparece no topo da tela e nos logs) |
+| CPF | 11 números (a coluna é texto: o zero à esquerda fica) |
+| Nascimento | `dd/mm/aaaa` |
+| Código (HMAC) | **deixe vazio**. O código é gerado pelo admin (tela `/admin/` → Acessos → Gerar código) e mostrado uma única vez; a planilha guarda só o HMAC |
+| Papel | `RH`, `MEDICA` ou `ADMIN` |
+| Empresa (só RH) | ID da empresa da aba Empresas. Vazio para médica e admin |
+| CRM | da médica (vai no parecer, Incremento 6) |
+| Ativo | `sim` ou `nao` |
+
+- Quem tem código **só entra com ele**, e quem não tem não entra digitando um. Recomendado: código pelo menos para a médica e o admin.
+- Inativar (`nao`), mudar o papel ou a empresa encerra a sessão da pessoa **na hora** (o gatilho `aoMudarConfiguracao` cuida disso).
+- Linha com erro (CPF inválido, data inválida, papel desconhecido, empresa que não existe, repetida) é **ignorada**, ninguém entra por ela, e aparece como ⚠️ com o número da linha.
+- Pelo menos um **ADMIN ativo**: é quem desbloqueia CPF pelo site. Se o próprio admin for bloqueado: menu **Absenteísmo → Desbloquear CPF…**.
+
+### Endereços das frentes
+
+| Frente | Endereço |
+|---|---|
+| Colaborador | `https://{endereço da Vercel}/{código do colaborador}` |
+| RH | `https://{endereço da Vercel}/{código do RH}` |
+| Médica | `https://{endereço da Vercel}/saude` |
+| Admin | `https://{endereço da Vercel}/admin` |
+
+Depois de qualquer mudança: menu **Absenteísmo → Recarregar configuração**.
 
 ## 7. Conferir
 
@@ -96,6 +141,11 @@ Menu **Absenteísmo → Atualizar sistema** (ou `atualizarSistema` no editor). F
 | Configuração inválida | A mensagem diz a chave e o problema; corrija na planilha e **Recarregar configuração** |
 | Versões diferentes | Implantar → Gerenciar implantações → ✏️ → Nova versão |
 | Modo teste ligado / pausas | Só aviso: confirme que é o que você quer |
+| ⚠️ Acessos linha N: … / Temas linha N: … / Empresas linha N: … | A mensagem diz a linha e o problema; corrija na planilha e **Recarregar configuração** |
+| ⚠️ Nenhum admin ativo | Inclua uma linha `ADMIN` ativa na aba Acessos |
+| ⚠️ Médica ou admin sem código de acesso | Gere o código pela tela `/admin/` → Acessos |
+
+**Menu da planilha** (além de Atualizar, Recarregar, Rodar testes, Verificar e Diagnosticar): **Desbloquear CPF…** (os dois escopos, colaborador e equipe) e **Encerrar sessões…** (pelo ID da empresa ou pelo CPF de uma pessoa). Cada uso fica no log de Eventos com o seu e-mail.
 
 ## 8. Vercel
 
@@ -128,7 +178,8 @@ Registrados aqui para que fiquem visíveis a quem opera o sistema.
 
 - **Celular compartilhado (colaborador):** a sessão do colaborador não expira. Quem pegar o aparelho vê o histórico e pode agendar ou cancelar, mas não vê dado de saúde (a API do colaborador nunca devolve CID, dias, PDF ou parecer).
 - **Computador compartilhado (RH, médica, admin):** sessão de 48 h (RH) e 12 h (médica e admin), sem expirar por inatividade. Quem usar a máquina vê atestados e CID. Por isso o botão **Sair** fica sempre visível. **Recomendação:** código de acesso pelo menos para a médica e o admin.
-- **Bloqueio por CPF:** quem souber o CPF de um colega consegue bloqueá-lo com três tentativas erradas. Mitigação parcial: o bloqueio não derruba sessão aberta, e a do colaborador não expira.
+- **Bloqueio por CPF:** quem souber o CPF de um colega consegue bloqueá-lo com três tentativas erradas. Mitigação parcial: o bloqueio não derruba sessão aberta, e a do colaborador não expira. O bloqueio é separado em dois escopos (colaborador e equipe): três erros num não trancam o outro.
+- **Token no navegador (`localStorage`):** em todas as frentes, para ninguém perder o acesso ao fechar a aba. O token sozinho não dá acesso a outra empresa: a sessão fica presa ao endereço em que foi aberta.
 - **Desempenho acima de tudo (D3):** a sessão não reconfere o cadastro a cada chamada; sair, inativar, mudar papel ou empresa e "Encerrar sessões" revogam na hora.
 - **Cache com dado de saúde (D5):** as listas do painel ficam no cache do servidor (comprimidas, por até 6 h, por empresa), sempre atrás da checagem de papel e empresa.
 - **CPF em texto claro nos logs:** como no Portal de NF. A planilha de logs é compartilhada só com o admin.

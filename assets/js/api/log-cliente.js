@@ -2,9 +2,10 @@
  * @file Envio das falhas e tempos do navegador ao servidor (`log.cliente`; prompt, seção 11).
  *
  * Só campos fixos, nos mesmos formatos que o servidor valida (72_LogCliente.gs): frente, código de
- * endereço (sem sessão), tipo, etapa, código, tempo, método, navegador, sistema e versão do
- * frontend. Nunca texto livre nem valor lido do atestado. No máximo 20 envios por página aberta;
- * falha no envio é descartada (nunca vira outra falha nem atrapalha a tela).
+ * endereço, tipo, etapa, código, tempo, método, navegador, sistema, versão do frontend e o ID da
+ * ação que falhou (`cidOrigem`, Incremento 1: a linha da aba Falhas tem o mesmo ID mostrado na
+ * tela). Com sessão, vai com o token. Nunca texto livre nem valor lido do atestado. No máximo 20
+ * envios por página aberta; falha no envio é descartada (nunca vira outra falha nem atrapalha a tela).
  */
 
 import { APP_CONFIG } from '../config/app.js';
@@ -23,6 +24,7 @@ export const LOG_CLIENTE = Object.freeze({
   PADRAO_AMBIENTE: /^[A-Za-z0-9 ._()/-]{0,60}$/,
   PADRAO_VERSAO: /^\d{1,3}\.\d{1,3}\.\d{1,3}$/,
   PADRAO_ENDERECO: /^[a-z0-9][a-z0-9_-]{1,63}$/,
+  PADRAO_CID: /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/,
   MS_MAX: 600000,
   ENVIOS_MAX: 20,
 });
@@ -67,6 +69,7 @@ export const ambienteDoNavegador = (userAgent) => {
  * @property {string} [codigo]
  * @property {number} ms
  * @property {string} [metodo]
+ * @property {string} [cidOrigem]  ID da ação que falhou.
  * @property {AmbienteNavegador} ambiente
  */
 
@@ -88,6 +91,7 @@ export const montarRegistroCliente = (entrada) => {
     navegador: String(entrada.ambiente?.navegador ?? ''),
     sistema: String(entrada.ambiente?.sistema ?? ''),
     versaoFrontend: APP_CONFIG.versaoFrontend,
+    cidOrigem: String(entrada.cidOrigem ?? ''),
   };
   const valido = L.FRENTES.includes(registro.frente)
     && L.TIPOS.includes(registro.tipo)
@@ -98,25 +102,29 @@ export const montarRegistroCliente = (entrada) => {
     && L.PADRAO_AMBIENTE.test(registro.navegador) && L.PADRAO_AMBIENTE.test(registro.sistema)
     && L.PADRAO_VERSAO.test(registro.versaoFrontend)
     && (registro.codigoEndereco === '' || L.PADRAO_ENDERECO.test(registro.codigoEndereco));
-  return valido ? registro : null;
+  if (!valido) return null;
+  if (registro.cidOrigem === '' || !L.PADRAO_CID.test(registro.cidOrigem)) delete registro.cidOrigem;
+  return registro;
 };
 
 /**
  * @typedef {Object} EnviadorLogCliente
- * @property {(falha: {etapa: string, codigo: string, ms: number}) => void} falha
+ * @property {(falha: {etapa: string, codigo: string, ms: number, cid?: string}) => void} falha
  * @property {(etapa: string, ms: number, metodo?: string) => void} tempo
  * @property {() => number} enviados
  */
 
 /**
  * Cria o enviador de uma página. Use `falha` como destino do logger (`registrarDestinoFalhas`).
- * @param {{frente: string, codigoEndereco?: string, userAgent?: string,
- *   enviar?: (dados: Record<string, unknown>) => Promise<unknown>}} opcoes
+ * @param {{frente: string, codigoEndereco?: string, userAgent?: string, sessao?: () => string,
+ *   enviar?: (dados: Record<string, unknown>) => Promise<unknown>}} opcoes `sessao`: lê o token atual.
  * @returns {EnviadorLogCliente}
  */
 export const criarEnviadorLogCliente = (opcoes) => {
   const ambiente = ambienteDoNavegador(opcoes.userAgent ?? globalThis.navigator?.userAgent ?? '');
-  const enviar = opcoes.enviar ?? ((dados) => chamarApi('log.cliente', dados, { silencioso: true }));
+  const enviar = opcoes.enviar ?? ((dados) => chamarApi('log.cliente', dados, {
+    silencioso: true, sessao: opcoes.sessao ? opcoes.sessao() : '', endereco: opcoes.codigoEndereco ?? '',
+  }));
   let enviados = 0;
   const despachar = (entrada) => {
     if (enviados >= LOG_CLIENTE.ENVIOS_MAX) return;
@@ -130,8 +138,10 @@ export const criarEnviadorLogCliente = (opcoes) => {
       .catch(() => { /* Descartado de propósito: falha de envio não vira outra falha. */ });
   };
   return {
-    falha: ({ etapa, codigo, ms }) => despachar({
-      tipo: 'falha', etapa, codigo, ms,
+    falha: ({
+      etapa, codigo, ms, cid,
+    }) => despachar({
+      tipo: 'falha', etapa, codigo, ms, cidOrigem: cid ?? '',
     }),
     tempo: (etapa, ms, metodo = '') => despachar({
       tipo: 'tempo', etapa, codigo: '', ms, metodo,

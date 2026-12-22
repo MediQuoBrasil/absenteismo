@@ -2,7 +2,8 @@
  * @file Testes executados no próprio Apps Script (prompt 13.2).
  *
  * Origem: nf-mediquo/apps-script/90_Testes.gs. Mudou: suítes deste produto e `executarTestes`, que
- * devolve o resultado sem lançar (usado por `atualizarSistema` e pelo menu).
+ * devolve o resultado sem lançar (usado por `atualizarSistema` e pelo menu). Incremento 1: acessos e
+ * código, temas, bloqueio, sessão por papel, login e abertura das quatro frentes, índice do login.
  *
  * Como rodar: no editor, selecione `testarTudo` e clique em Executar. O registro mostra cada falha
  * e o resumo; se algo falhar, a execução termina com erro (vermelha em "Execuções").
@@ -92,6 +93,40 @@ const CODIGOS_TESTE = Object.freeze({
   INATIVA: 'inativa',
 });
 
+/** CPFs fictícios com dígitos verificadores válidos. */
+const CPFS_TESTE = Object.freeze({
+  RH_A: '12345678909',
+  MEDICA: '11144477735',
+  ADMIN: '52998224725',
+  COLAB: '01234567890',
+});
+
+/** Segredo fictício para os HMACs dos testes (o real fica nas Script Properties). */
+const PEPPER_TESTE = 'segredo-de-teste';
+
+/**
+ * Tokens de tema completos e válidos.
+ * @param {Record<string, string>} [troca]
+ * @returns {Record<string, string>}
+ */
+const tokensTeste = (troca = {}) => ({
+  ...Object.fromEntries(TOKENS_TEMA.map((nome) => [nome, '#123456'])),
+  '--esquema': 'light',
+  '--fonte-titulo': "'Roboto',sans-serif",
+  '--fonte-texto': "'Work Sans', sans-serif",
+  '--login-fundo': 'linear-gradient(115deg,#1b2470 0 64%,#b8242f 64% 100%)',
+  ...troca,
+});
+
+/**
+ * Linha da aba Acessos.
+ * @param {Partial<Record<'id'|'nome'|'cpf'|'nascimento'|'codigo'|'papel'|'empresa'|'crm'|'ativo', string>>} [c]
+ * @returns {string[]}
+ */
+const linhaAcessoTeste = (c = {}) => [
+  c.id ?? 'rh-a', c.nome ?? 'Ana RH', c.cpf ?? CPFS_TESTE.RH_A, c.nascimento ?? '15/03/1990', c.codigo ?? '',
+  c.papel ?? 'RH', c.empresa ?? 'empresa-a', c.crm ?? '', c.ativo ?? 'sim',
+];
 /**
  * Configuração bruta válida (como vem das abas).
  * @returns {ConfigBruta}
@@ -110,9 +145,26 @@ const configBrutaTeste = () => {
       [`${CHAVES_CONFIG.prefixoLogsTeste}2027`, IDS_TESTE.LOGS_TESTE],
     ],
     empresas: [
-      ['empresa-a', 'Empresa A', CODIGOS_TESTE.A_COLAB, CODIGOS_TESTE.A_RH, 'mediquo', '', '1', '2', 'sim'],
+      ['empresa-a', 'Empresa A', CODIGOS_TESTE.A_COLAB, CODIGOS_TESTE.A_RH, 'empresa', 'tema-a', '1', '2', 'sim'],
       ['empresa-b', 'Empresa B', CODIGOS_TESTE.B_COLAB, '', 'mediquo', '', '3', '4', 'sim'],
       ['empresa-c', 'Empresa C', CODIGOS_TESTE.INATIVA, '', 'mediquo', '', '', '', 'nao'],
+    ],
+    temas: [['tema-a', 'Tema A', JSON.stringify(tokensTeste()), 'LOGO_aaaaaaaaaaaaaaaaaaaa']],
+    acessos: [
+      linhaAcessoTeste(),
+      linhaAcessoTeste({
+        id: 'medica',
+        nome: 'Dra. Teste',
+        cpf: CPFS_TESTE.MEDICA,
+        nascimento: '1985-01-02',
+        papel: 'MEDICA',
+        empresa: '',
+        codigo: hmacCodigoAcesso(CPFS_TESTE.MEDICA, '123456', PEPPER_TESTE),
+        crm: '12345/SC',
+      }),
+      linhaAcessoTeste({
+        id: 'admin', nome: 'Admin Teste', cpf: CPFS_TESTE.ADMIN, nascimento: '01/01/1980', papel: 'ADMIN', empresa: '',
+      }),
     ],
   };
 };
@@ -617,6 +669,397 @@ const testesInstalacao = () => rodarSuite('Instalação e estrutura', [
   }],
 ]);
 
+/** @returns {ResultadoCaso[]} */
+const testesTextoIncremento1 = () => rodarSuite('CPF de célula, datas e nomes', [
+  ['CPF de célula recupera o zero à esquerda e recusa fora do tamanho', () => {
+    afirmarIgual(normalizarCpf(1234567890), '01234567890', 'número sem zero');
+    afirmarIgual(normalizarCpf('012.345.678-90'), '01234567890', 'pontuação');
+    afirmarIgual(normalizarCpf('12345678'), '', 'curto');
+    afirmarIgual(normalizarCpf('123456789012'), '', 'longo');
+  }],
+  ['Datas: dd/mm/aaaa, aaaa-mm-dd e calendário real', () => {
+    afirmarIgual(lerDataIso('5/3/1990'), '1990-03-05', 'dd/mm curto');
+    afirmarIgual(lerDataIso(' 15/03/1990 '), '1990-03-15', 'espaços');
+    afirmarIgual(lerDataIso('1990-03-15'), '1990-03-15', 'ISO');
+    afirmarIgual(lerDataIso('31/02/1990'), '', '31 de fevereiro');
+    afirmarIgual(lerDataIso('29/02/2024'), '2024-02-29', 'bissexto');
+    afirmarIgual(lerDataIso('29/02/2023'), '', 'não bissexto');
+    afirmarIgual(lerDataIso('15/03/1890'), '', 'antes de 1900');
+    afirmarIgual(lerDataIso(''), '', 'vazia');
+    afirmarIgual(lerDataIso(new Date(Date.UTC(1990, 2, 15, 12))), '1990-03-15', 'Date');
+  }],
+  ['CPF mascarado e primeiro nome', () => {
+    afirmarIgual(mascararCpf('12345678909'), '***.456.789-**', 'máscara');
+    afirmarIgual(mascararCpf('x'), '***', 'inválido');
+    afirmarIgual(primeiroNome('  Marina   Alves '), 'Marina', 'primeiro nome');
+  }],
+]);
+
+/** @returns {ResultadoCaso[]} */
+const testesAcessos = () => {
+  const { empresas } = configTeste();
+  const ler = (linhas) => lerAcessosConfig(linhas, empresas);
+  return rodarSuite('Acessos e código de acesso (D4)', [
+    ['Linhas válidas: papel, empresa só no RH, nascimento em dd/mm/aaaa ou ISO', () => {
+      const { acessos, avisos } = ler(configBrutaTeste().acessos);
+      afirmarIgual(
+        acessos.map((a) => `${a.id}:${a.papel}:${a.empresa}:${a.nascimento}`).join(),
+        'rh-a:RH:empresa-a:1990-03-15,medica:MEDICA::1985-01-02,admin:ADMIN::1980-01-01',
+        'acessos',
+      );
+      afirmarIgual(avisos.length, 0, 'sem avisos');
+      afirmarIgual(ler([linhaAcessoTeste({ papel: 'Médica', empresa: '' })]).acessos[0].papel, 'MEDICA', 'acento no papel');
+    }],
+    ['Linha inválida fica de fora com aviso sem CPF nem nome', () => {
+      const casos = [
+        linhaAcessoTeste({ cpf: '12345678900' }), linhaAcessoTeste({ nascimento: '31/02/1990' }),
+        linhaAcessoTeste({ papel: 'GESTOR' }), linhaAcessoTeste({ empresa: 'empresa-x' }),
+        linhaAcessoTeste({ codigo: 'abc' }), linhaAcessoTeste({ ativo: 'talvez' }), linhaAcessoTeste({ id: 'com espaço' }),
+        linhaAcessoTeste({ nome: '' }),
+      ];
+      casos.forEach((linha, i) => {
+        const r = ler([linha]);
+        afirmarIgual(r.acessos.length, 0, `caso ${i}`);
+        afirmarIgual(r.avisos.length, 1, `aviso ${i}`);
+        afirmarIgual(/\d{11}|Ana RH/.test(r.avisos[0]), false, `sem dado pessoal ${i}`);
+      });
+    }],
+    ['ID repetido e mesmo CPF, papel e empresa: só a primeira vale', () => {
+      const r = ler([linhaAcessoTeste(), linhaAcessoTeste({ nome: 'Outra' }), linhaAcessoTeste({ id: 'rh-a2' })]);
+      afirmarIgual(r.acessos.length, 1, 'uma linha');
+      afirmarIgual(r.avisos.length, 2, 'dois avisos');
+      const doisPapeis = ler([linhaAcessoTeste(), linhaAcessoTeste({ id: 'x', papel: 'ADMIN', empresa: '' })]);
+      afirmarIgual(doisPapeis.acessos.length, 2, 'mesmo CPF como RH e admin');
+    }],
+    ['Código: quem tem só entra com ele; quem não tem não entra digitando um', () => {
+      const registrado = hmacCodigoAcesso(CPFS_TESTE.MEDICA, '123456', PEPPER_TESTE);
+      let lidas = 0;
+      const pepper = () => { lidas += 1; return PEPPER_TESTE; };
+      afirmarIgual(codigoAcessoConfere(registrado, '123456', CPFS_TESTE.MEDICA, pepper), true, 'certo');
+      afirmarIgual(codigoAcessoConfere(registrado, '654321', CPFS_TESTE.MEDICA, pepper), false, 'errado');
+      afirmarIgual(codigoAcessoConfere(registrado, '', CPFS_TESTE.MEDICA, pepper), false, 'ausente');
+      afirmarIgual(codigoAcessoConfere(registrado, '123456', CPFS_TESTE.RH_A, pepper), false, 'outro CPF');
+      afirmarIgual(codigoAcessoConfere('', '123456', CPFS_TESTE.RH_A, pepper), false, 'sem código, digitou');
+      const antes = lidas;
+      afirmarIgual(codigoAcessoConfere('', '', CPFS_TESTE.RH_A, pepper), true, 'sem código, vazio');
+      afirmarIgual(lidas, antes, 'segredo não lido à toa');
+    }],
+    ['Código gerado: 6 dígitos, diferente a cada vez', () => {
+      const codigos = Array.from({ length: 5 }, gerarCodigoAcesso);
+      afirmarIgual(codigos.every((c) => /^\d{6}$/.test(c)), true, 'formato');
+      afirmarIgual(new Set(codigos).size > 1, true, 'aleatório');
+    }],
+  ]);
+};
+
+/** @returns {ResultadoCaso[]} */
+const testesTemas = () => {
+  const recusa = (tokens) => validarTokensTema(tokens).ok === false;
+  return rodarSuite('Empresas, temas e aparência (6.6)', [
+    ['Tokens completos e no formato passam', () => {
+      afirmarIgual(validarTokensTema(tokensTeste()).ok, true, 'válido');
+      afirmarIgual(validarTokensTema(tokensTeste({ '--sombra': '0 2px 2px #00000024,0 3px 1px -2px #00000033' })).ok, true, 'sombra composta');
+    }],
+    ['url(), aspas duplas, token desconhecido ou faltando e fonte fora da lista são recusados', () => {
+      afirmarIgual(recusa(tokensTeste({ '--fundo': 'url(https://exemplo.com/x.png)' })), true, 'url');
+      afirmarIgual(recusa(tokensTeste({ '--fundo': 'red;background:blue' })), true, 'ponto e vírgula');
+      afirmarIgual(recusa(tokensTeste({ '--fundo': '"x"' })), true, 'aspas duplas');
+      afirmarIgual(recusa({ ...tokensTeste(), '--novo': '#fff' }), true, 'desconhecido');
+      const semUm = tokensTeste();
+      delete semUm['--borda'];
+      afirmarIgual(recusa(semUm), true, 'faltando');
+      afirmarIgual(recusa(tokensTeste({ '--fonte-texto': "'Comic Sans',sans-serif" })), true, 'fonte');
+      afirmarIgual(recusa(tokensTeste({ '--esquema': 'azul' })), true, 'esquema');
+      afirmarIgual(recusa(null) && recusa([]) && recusa('x'), true, 'não objeto');
+    }],
+    ['Tema inválido vale MediQuo, com aviso, sem derrubar a configuração', () => {
+      const bruta = { ...configBrutaTeste(), temas: [['tema-a', 'A', '{"--fundo":"url(x)"}', 'LOGO_aaaaaaaaaaaaaaaaaaaa']] };
+      const c = validarConfig(bruta);
+      afirmarIgual(c.temas['tema-a'].tokens, null, 'tokens nulos');
+      afirmarIgual(temaDaEmpresaValido(c, 'empresa-a'), false, 'sem tema válido');
+      afirmarIgual(c.avisos.length >= 2, true, 'avisos do tema e da empresa');
+      afirmarIgual(temaDaEmpresaValido(configTeste(), 'empresa-a'), true, 'tema válido');
+      afirmarIgual(validarConfig({ ...configBrutaTeste(), temas: [['tema-a', 'A', JSON.stringify(tokensTeste()), 'curto']] })
+        .temas['tema-a'].logoId, '', 'logo inválida');
+    }],
+    ['Aparência: vazia vale MediQuo; fora das opções vale MediQuo com aviso', () => {
+      const linhas = (ap) => [['empresa-a', 'A', '', '', ap, 'tema-a', '', '', 'sim']];
+      const { temas } = configTeste();
+      afirmarIgual(lerEmpresasConfig(linhas(''), temas).empresas['empresa-a'].aparencia, 'mediquo', 'vazia');
+      afirmarIgual(lerEmpresasConfig(linhas('EMPRESA'), temas).empresas['empresa-a'].aparencia, 'empresa', 'maiúscula');
+      const fora = lerEmpresasConfig(linhas('koch'), temas);
+      afirmarIgual(`${fora.empresas['empresa-a'].aparencia}|${fora.avisos.length}`, 'mediquo|1', 'fora');
+      afirmarIgual(APARENCIAS.join(), 'empresa,mediquo', 'só duas opções');
+    }],
+    ['Resposta do tema só traz tokens e logo quando a versão do navegador é outra (D16)', () => {
+      const tema = { versao: 'abc', tema: { tokens: tokensTeste(), logo: 'data:image/png;base64,AA==' } };
+      afirmarIgual(Object.keys(temaParaResposta(tema, 'abc')).join(), 'temaVersao', 'mesma versão');
+      afirmarIgual(temaParaResposta(tema, 'velha').tema.logo, 'data:image/png;base64,AA==', 'versão nova');
+      afirmarIgual(versaoDoTema(tema.tema).length, 16, 'versão curta');
+      afirmarIgual(versaoDoTema(tema.tema), versaoDoTema({ ...tema.tema }), 'estável');
+    }],
+  ]);
+};
+
+/** @returns {ResultadoCaso[]} */
+const testesBloqueio = () => {
+  const t0 = Date.UTC(2027, 0, 4, 12);
+  const chave = chaveBloqueio(CPFS_TESTE.COLAB, ESCOPOS_BLOQUEIO.COLAB);
+  const errar = (registro, n, inicio = t0) => Array.from({ length: n })
+    .reduce((r, _, i) => decidirTentativa(r.registro, false, inicio + i), { registro });
+  return rodarSuite('Bloqueio por CPF e escopo (D12)', [
+    ['3 falhas seguidas bloqueiam; sucesso antes disso zera o contador', () => {
+      const vazio = registroBloqueioVazio(chave);
+      afirmarIgual(errar(vazio, 2).registro.tentativas, 2, 'duas falhas');
+      afirmarIgual(decidirTentativa(errar(vazio, 2).registro, false, t0).resultado, RESULTADOS_TENTATIVA.BLOQUEOU, 'terceira bloqueia');
+      const zerado = decidirTentativa(errar(vazio, 2).registro, true, t0);
+      afirmarIgual(`${zerado.resultado}|${zerado.registro.tentativas}|${zerado.gravar}`, 'SUCESSO|0|true', 'sucesso zera');
+      afirmarIgual(decidirTentativa(vazio, true, t0).gravar, false, 'sucesso sem falhas não grava');
+    }],
+    ['Bloqueado não entra nem com a credencial certa; só o desbloqueio libera', () => {
+      const bloqueado = errar(registroBloqueioVazio(chave), 3).registro;
+      afirmarIgual(estaBloqueado(bloqueado), true, 'bloqueado');
+      afirmarIgual(decidirTentativa(bloqueado, true, t0 + 10).resultado, RESULTADOS_TENTATIVA.BLOQUEADO, 'certa não entra');
+      const liberado = aplicarDesbloqueio(bloqueado, t0 + 20, 'Admin');
+      afirmarIgual(`${estaBloqueado(liberado)}|${liberado.tentativas}`, 'false|0', 'desbloqueado');
+      afirmarIgual(decidirTentativa(liberado, true, t0 + 30).resultado, RESULTADOS_TENTATIVA.SUCESSO, 'entra');
+      afirmarIgual(estaBloqueado(errar(liberado, 3, t0 + 40).registro), true, 'bloqueia de novo');
+      afirmarIgual(estaBloqueado(errar(liberado, 3, t0 + 20).registro), true, 'bloqueia de novo no mesmo instante do desbloqueio');
+    }],
+    ['Escopos separados: três erros no do colaborador não trancam o da equipe', () => {
+      afirmarIgual(chaveBloqueio('1', 'COLAB') === chaveBloqueio('1', 'EQUIPE'), false, 'chaves diferentes');
+      afirmarIgual(Object.values(ESCOPOS_BLOQUEIO).join(), 'COLAB,EQUIPE', 'escopos');
+    }],
+    ['ID opaco do desbloqueio: sem o CPF, estável e diferente por escopo', () => {
+      const id = idDoBloqueio(chave, PEPPER_TESTE);
+      afirmarIgual(/^[0-9a-f]{24}$/.test(id) && !id.includes(CPFS_TESTE.COLAB), true, 'formato');
+      afirmarIgual(idDoBloqueio(chave, PEPPER_TESTE), id, 'estável');
+      afirmarIgual(idDoBloqueio(chaveBloqueio(CPFS_TESTE.COLAB, 'EQUIPE'), PEPPER_TESTE) === id, false, 'por escopo');
+    }],
+    ['Linha da aba ida e volta; linha estranha é ignorada', () => {
+      const bloqueado = { ...errar(registroBloqueioVazio(chave), 3).registro, linha: 5 };
+      const lido = registroDaLinha({ linha: 5, valores: valoresDoRegistro(bloqueado) });
+      afirmarIgual(`${lido.chave}|${lido.tentativas}|${lido.bloqueadoEm}|${lido.linha}`, `${chave}|3|${bloqueado.bloqueadoEm}|5`, 'ida e volta');
+      afirmarIgual(registroDaLinha({ linha: 2, valores: ['x|COLAB', 1, '', '', ''] }), null, 'CPF inválido');
+      afirmarIgual(registroDaLinha({ linha: 2, valores: [`${CPFS_TESTE.COLAB}|OUTRO`, 1, '', '', ''] }), null, 'escopo inválido');
+    }],
+  ]);
+};
+
+/**
+ * Sessão fictícia.
+ * @param {Partial<Sessao>} [troca]
+ * @returns {Sessao}
+ */
+const sessaoTeste = (troca = {}) => ({
+  hash: 'a'.repeat(64),
+  empresa: 'empresa-a',
+  papel: PAPEIS.COLABORADOR,
+  pessoa: 'c1',
+  nome: 'Marina Alves',
+  criadaEm: Date.UTC(2027, 0, 4, 12),
+  expiraEm: null,
+  ...troca,
+});
+
+/** @returns {ResultadoCaso[]} */
+const testesSessao = () => {
+  const t0 = Date.UTC(2027, 0, 4, 12);
+  const config = configTeste();
+  const rh = sessaoTeste({
+    papel: PAPEIS.RH, pessoa: 'rh-a', nome: 'Ana RH', expiraEm: expiracaoDaSessao(PAPEIS.RH, t0),
+  });
+  const medica = sessaoTeste({
+    papel: PAPEIS.MEDICA, empresa: ESCOPO_TODAS, pessoa: 'medica', expiraEm: expiracaoDaSessao(PAPEIS.MEDICA, t0),
+  });
+  const admin = sessaoTeste({
+    papel: PAPEIS.ADMIN, empresa: ESCOPO_TODAS, pessoa: 'admin', expiraEm: expiracaoDaSessao(PAPEIS.ADMIN, t0),
+  });
+  const colab = sessaoTeste();
+  return rodarSuite('Sessão por papel (seção 4, D3)', [
+    ['Duração: colaborador sem expiração, RH 48 h, médica e admin 12 h, a partir do login', () => {
+      afirmarIgual(expiracaoDaSessao(PAPEIS.COLABORADOR, t0), null, 'colaborador');
+      afirmarIgual(expiracaoDaSessao(PAPEIS.RH, t0) - t0, 48 * HORA_MS, 'RH');
+      afirmarIgual(expiracaoDaSessao(PAPEIS.MEDICA, t0) - t0, 12 * HORA_MS, 'médica');
+      afirmarIgual(expiracaoDaSessao(PAPEIS.ADMIN, t0) - t0, 12 * HORA_MS, 'admin');
+      afirmarLanca(() => expiracaoDaSessao('OUTRO', t0), ehCodigo(CODIGOS_ERRO.ERRO_INTERNO), 'papel desconhecido');
+      afirmarIgual(sessaoNoPrazo(colab, t0 + (3650 * 24 * HORA_MS)), true, 'colaborador 10 anos depois');
+      afirmarIgual(sessaoNoPrazo(rh, t0 + (48 * HORA_MS) - 1), true, 'RH antes das 48 h');
+      afirmarIgual(sessaoNoPrazo(rh, t0 + (48 * HORA_MS)), false, 'RH com 48 h');
+      afirmarIgual(sessaoNoPrazo(admin, t0 + (12 * HORA_MS)), false, 'admin com 12 h');
+    }],
+    ['Cache compacto, ida e volta', () => {
+      const volta = sessaoDoCache(sessaoParaCache(rh), rh.hash);
+      afirmarIgual(JSON.stringify(volta), JSON.stringify(rh), 'igual');
+      afirmarIgual(sessaoDoCache('{', rh.hash), null, 'ilegível');
+      afirmarIgual(SESSAO.TTL_S < SESSAO.TTL_ENCERRADA_S, true, 'marca de encerrada dura mais');
+    }],
+    ['Encerrada e vencida ficam de fora das ativas', () => {
+      const linha = (sessao, encerradaEm) => ({ sessao, encerradaEm, linha: { linha: 2, valores: [] } });
+      const ativas = sessoesAtivas([linha(colab, null), linha(rh, t0 + 1), linha(admin, null)], () => true, t0 + (13 * HORA_MS));
+      afirmarIgual(ativas.map((a) => a.sessao.papel).join(), 'COLABORADOR', 'só a do colaborador');
+      const daLinha = sessaoDaLinha({ linha: 7, valores: ['h', 'empresa-a', 'RH', 'rh-a', new Date(t0), new Date(t0 + 5), '', '', ''] });
+      afirmarIgual(`${daLinha.sessao.expiraEm - daLinha.sessao.criadaEm}|${daLinha.encerradaEm}`, '5|null', 'linha da aba');
+      const semPrazo = sessaoDaLinha({ linha: 7, valores: ['h', 'empresa-a', 'COLABORADOR', 'c1', new Date(t0), '', '', '', ''] });
+      afirmarIgual(semPrazo.sessao.expiraEm, null, 'sem expiração');
+    }],
+    ['Endereço: colaborador e RH só no da própria empresa e frente; médica e admin sem endereço', () => {
+      afirmarIgual(sessaoValeNoEndereco(config, colab, CODIGOS_TESTE.A_COLAB), true, 'colaborador A no A');
+      afirmarIgual(sessaoValeNoEndereco(config, colab, CODIGOS_TESTE.B_COLAB), false, 'colaborador A no B');
+      afirmarIgual(sessaoValeNoEndereco(config, colab, CODIGOS_TESTE.A_RH), false, 'colaborador no RH');
+      afirmarIgual(sessaoValeNoEndereco(config, colab, ''), false, 'colaborador sem endereço');
+      afirmarIgual(sessaoValeNoEndereco(config, rh, CODIGOS_TESTE.A_RH), true, 'RH A no RH A');
+      afirmarIgual(sessaoValeNoEndereco(config, rh, CODIGOS_TESTE.A_COLAB), false, 'RH no do colaborador');
+      afirmarIgual(sessaoValeNoEndereco(config, medica, ''), true, 'médica');
+      afirmarIgual(sessaoValeNoEndereco(config, medica, CODIGOS_TESTE.A_RH), false, 'médica com endereço');
+      afirmarIgual(sessaoValeNoEndereco(config, { ...medica, empresa: 'empresa-a' }, ''), false, 'médica presa a empresa');
+    }],
+    ['Requisitos por papel', () => {
+      const R = REQUISITOS;
+      const pode = (s) => [R.QUALQUER, R.COLABORADOR, R.GESTAO, R.MEDICA, R.ADMIN, R.EQUIPE].map((r) => (sessaoAtende(s, r) ? 1 : 0)).join('');
+      afirmarIgual(pode(colab), '110000', 'colaborador');
+      afirmarIgual(pode(rh), '101001', 'RH');
+      afirmarIgual(pode(medica), '100101', 'médica');
+      afirmarIgual(pode(admin), '101011', 'admin');
+      afirmarIgual(sessaoAtende(admin, 'inventado'), false, 'requisito desconhecido');
+    }],
+    ['Sessão de equipe vale só enquanto bate com a aba Acessos', () => {
+      afirmarIgual(acessoDaSessao(config, rh).id, 'rh-a', 'RH');
+      afirmarIgual(acessoDaSessao(config, admin).id, 'admin', 'admin');
+      afirmarIgual(acessoDaSessao(config, { ...rh, empresa: 'empresa-b' }), undefined, 'empresa mudou');
+      afirmarIgual(acessoDaSessao(config, { ...rh, papel: PAPEIS.ADMIN }), undefined, 'papel mudou');
+      const inativo = { ...config, acessos: config.acessos.map((a) => ({ ...a, ativo: false })) };
+      afirmarIgual(acessoDaSessao(inativo, rh), undefined, 'inativado');
+      const revogaveis = [colab, rh, medica].filter((s) => s.papel !== PAPEIS.COLABORADOR && acessoDaSessao(inativo, s) === undefined);
+      afirmarIgual(revogaveis.map((s) => s.papel).join(), 'RH,MEDICA', 'revogação não atinge colaborador');
+    }],
+  ]);
+};
+
+/** @returns {ResultadoCaso[]} */
+const testesAuth = () => {
+  const config = configTeste();
+  const ehInvalida = ehCodigo(CODIGOS_ERRO.REQUISICAO_INVALIDA);
+  const cid = Utilities.getUuid().toLowerCase();
+  return rodarSuite('Login e abertura das quatro frentes', [
+    ['Credencial fora do formato → REQUISICAO_INVALIDA (antes de ler qualquer planilha)', () => {
+      const ok = { cpf: CPFS_TESTE.RH_A, nascimento: '1990-03-15' };
+      afirmarIgual(lerCredencialColab(ok).cpf, CPFS_TESTE.RH_A, 'válida');
+      [{ ...ok, cpf: '123' }, { ...ok, nascimento: '15/03/1990' }, { ...ok, nascimento: '1990-02-30' }, { cpf: 1, nascimento: 2 }]
+        .forEach((d, i) => afirmarLanca(() => lerCredencialColab(d), ehInvalida, `colaborador ${i}`));
+      afirmarIgual(lerCredencialEquipe({ ...ok, frente: 'saude', codigo: '' }).papel, PAPEIS.MEDICA, 'saúde → médica');
+      afirmarIgual(lerCredencialEquipe({ ...ok, frente: 'rh', codigo: '1234567' }).codigo, '1234567', 'código longo');
+      [{ ...ok, frente: 'colaborador' }, { ...ok, frente: 'admin', codigo: '12a456' }, { ...ok, frente: 'admin', codigo: '123' }]
+        .forEach((d, i) => afirmarLanca(() => lerCredencialEquipe(d), ehInvalida, `equipe ${i}`));
+    }],
+    ['Frente da página: código desconhecido abre o login do colaborador, sem dizer que está errado', () => {
+      afirmarIgual(JSON.stringify(resolverFrente(config, CODIGOS_TESTE.A_RH, '')), '{"frente":"rh","empresa":"empresa-a"}', 'RH');
+      afirmarIgual(JSON.stringify(resolverFrente(config, 'nao-existe', '')), '{"frente":"colaborador","empresa":""}', 'desconhecido');
+      afirmarIgual(resolverFrente(config, CODIGOS_TESTE.INATIVA, '').empresa, '', 'empresa inativa');
+      afirmarIgual(resolverFrente(config, '', 'admin').frente, 'admin', 'admin');
+      afirmarLanca(() => resolverFrente(config, '', 'rh'), ehInvalida, 'RH sem endereço');
+    }],
+    ['Estado da sessão: sem CPF; colaborador com o primeiro nome; RH com a aparência; admin com as empresas', () => {
+      const colab = estadoDaSessao(config, sessaoTeste());
+      afirmarIgual(`${colab.nome}|${colab.expiraEm}`, 'Marina|null', 'colaborador');
+      const rh = estadoDaSessao(config, sessaoTeste({ papel: PAPEIS.RH, nome: 'Ana RH', expiraEm: 5 }));
+      afirmarIgual(`${rh.aparencia}|${rh.temaEmpresa}`, 'empresa|true', 'RH');
+      const admin = estadoDaSessao(config, sessaoTeste({ papel: PAPEIS.ADMIN, empresa: ESCOPO_TODAS, nome: 'Admin' }));
+      afirmarIgual(admin.empresas.map((e) => e.id).join(), 'empresa-a,empresa-b,empresa-c', 'empresas');
+      afirmarIgual(/\d{11}/.test(JSON.stringify([colab, rh, admin])), false, 'nenhum CPF');
+    }],
+    ['HTTP: login malformado é recusado; endereço malformado também', () => {
+      const r = tratarRequisicao(eventoPost({
+        acao: 'colab.login', cid, dados: { cpf: 'x' }, endereco: CODIGOS_TESTE.A_COLAB,
+      }));
+      afirmarIgual(r.codigo, 'REQUISICAO_INVALIDA', 'colaborador');
+      const e = tratarRequisicao(eventoPost({
+        acao: 'equipe.login',
+        cid,
+        dados: {
+          frente: 'admin', cpf: CPFS_TESTE.ADMIN, nascimento: '1980-01-01', codigo: 'x',
+        },
+      }));
+      afirmarIgual(e.codigo, 'REQUISICAO_INVALIDA', 'equipe');
+      ['a', 'rh dp', '../x', 5].forEach((endereco, i) => {
+        afirmarIgual(tratarRequisicao(eventoPost({ acao: 'sistema.ping', cid, endereco })).codigo, 'REQUISICAO_INVALIDA', `endereço ${i}`);
+      });
+      afirmarIgual(tratarRequisicao(eventoPost({ acao: 'sistema.ping', cid, endereco: '/Portal-A/' })).codigo, 'OK', 'endereço normalizado');
+    }],
+    ['HTTP: ação com sessão sem token válido → SESSAO_INVALIDA, com a mensagem de sessão', () => {
+      ['gestao.aparencia', 'admin.acessos', 'admin.desbloquear', 'admin.testarFalha'].forEach((acao) => {
+        const r = tratarRequisicao(eventoPost({ acao, cid, dados: {} }));
+        afirmarIgual(`${r.codigo}|${r.mensagem}`, 'SESSAO_INVALIDA|Sua sessão terminou. Entre novamente.', acao);
+      });
+    }],
+    ['Toda ação registrada tem função e requisito conhecido; o colaborador não tem ação de dado de saúde', () => {
+      const acoes = obterAcoes();
+      Object.keys(acoes).forEach((nome) => {
+        afirmarIgual(typeof acoes[nome].executar, 'function', `${nome}: função`);
+        afirmarIgual(acoes[nome].sessao === null || Object.values(REQUISITOS).includes(acoes[nome].sessao), true, `${nome}: requisito`);
+      });
+      afirmarIgual(Object.keys(acoes).filter((n) => n.startsWith('admin.')).every((n) => acoes[n].sessao === REQUISITOS.ADMIN), true, 'admin.* só admin');
+    }],
+    ['Falha de sistema vai também para a aba Falhas; recusa de negócio não', () => {
+      afirmarIgual(ehFalhaDeSistema(new TypeError('x')), true, 'inesperada');
+      afirmarIgual(ehFalhaDeSistema(new ErroApp(CODIGOS_ERRO.LOCK_INDISPONIVEL)), true, 'lock');
+      afirmarIgual(ehFalhaDeSistema(new ErroApp(CODIGOS_ERRO.CREDENCIAL_INVALIDA)), false, 'credencial');
+      afirmarIgual(ehFalhaDeSistema(new ErroApp(CODIGOS_ERRO.SESSAO_INVALIDA)), false, 'sessão');
+      afirmarLanca(() => acaoAdminTestarFalha(), (e) => !(e instanceof ErroApp), 'falha provocada');
+    }],
+  ]);
+};
+
+/** @returns {ResultadoCaso[]} */
+const testesColaboradoresIndice = () => rodarSuite('Índice de colaboradores para o login (2.4)', [
+  ['Índice CPF → linha, com zero à esquerda e sem linha sem CPF', () => {
+    const indice = montarIndiceColaboradores([
+      { linha: 2, valores: ['c1', 'empresa-a', 1234567890] }, { linha: 3, valores: ['c2', 'empresa-a', ''] },
+      { linha: 4, valores: ['c3', 'empresa-a', CPFS_TESTE.RH_A] },
+    ]);
+    afirmarIgual(JSON.stringify(indice), `{"01234567890":2,"${CPFS_TESTE.RH_A}":4}`, 'índice');
+  }],
+  ['Linha → colaborador para o login (nascimento em ISO, ativo sim/nao)', () => {
+    const c = colaboradorDaLinha(['c1', 'empresa-a', '01234567890', ' Marina  Alves ', '05/03/1990', '34997758727', 'Centro', 'sim']);
+    afirmarIgual(`${c.id}|${c.cpf}|${c.nome}|${c.nascimento}|${c.ativo}`, 'c1|01234567890|Marina Alves|1990-03-05|true', 'colaborador');
+    afirmarIgual(colaboradorDaLinha(['c1', 'empresa-a', '01234567890', 'X', '05/03/1990', '', '', 'nao']).ativo, false, 'inativo');
+  }],
+  ['Índice de 1.000 pessoas cabe numa chave de cache', () => {
+    const linhas = Array.from({ length: 1000 }, (_, i) => ({ linha: i + 2, valores: ['', '', String(10000000000 + (i * 7919))] }));
+    afirmarIgual(JSON.stringify(montarIndiceColaboradores(linhas)).length < CACHE_LIMITES.VALOR_MAX_BYTES / 4, true, 'tamanho');
+  }],
+]);
+
+/** @returns {ResultadoCaso[]} */
+const testesLogClienteIncremento1 = () => {
+  const base = {
+    frente: 'colaborador',
+    codigoEndereco: CODIGOS_TESTE.A_COLAB,
+    tipo: 'falha',
+    etapa: 'api-client',
+    codigo: 'API_INDISPONIVEL',
+    ms: 0,
+    metodo: '',
+    navegador: 'Chrome 131',
+    sistema: 'Android 14',
+    versaoFrontend: '0.2.0',
+  };
+  return rodarSuite('log.cliente com sessão e ID da ação que falhou', [
+    ['cidOrigem: UUID aceito, outro formato recusado', () => {
+      const cid = Utilities.getUuid().toLowerCase();
+      afirmarIgual(validarLogCliente({ ...base, cidOrigem: cid }).cidOrigem, cid, 'aceito');
+      afirmarLanca(() => validarLogCliente({ ...base, cidOrigem: 'ABC' }), ehCodigo(CODIGOS_ERRO.REQUISICAO_INVALIDA), 'recusado');
+    }],
+    ['Com sessão: vale sem código de endereço; o limite é por sessão', () => {
+      const origem = autorizarLogCliente(
+        configTeste(),
+        validarLogCliente({ ...base, frente: 'admin', codigoEndereco: '' }),
+        sessaoTeste({ papel: PAPEIS.ADMIN, empresa: ESCOPO_TODAS }),
+      );
+      afirmarIgual(`${origem.empresa}|${origem.chaveLimite.startsWith(`${LOG_CLIENTE.PREFIXO_LIMITE}s`)}`, '|true', 'admin');
+    }],
+  ]);
+};
 /* ───────────────────────── Entrada ───────────────────────── */
 
 /**
@@ -628,6 +1071,8 @@ const executarTestes = () => {
     ...testesTexto(), ...testesErros(), ...testesConfig(), ...testesModoTeste(), ...testesEscopo(),
     ...testesPlataformas(), ...testesAgendaZap(), ...testesLogCliente(), ...testesHttp(), ...testesCache(),
     ...testesGatilhos(), ...testesVersaoECripto(), ...testesDiagnostico(), ...testesInstalacao(),
+    ...testesTextoIncremento1(), ...testesAcessos(), ...testesTemas(), ...testesBloqueio(), ...testesSessao(),
+    ...testesAuth(), ...testesColaboradoresIndice(), ...testesLogClienteIncremento1(),
   ];
   const falhas = resultados.filter((r) => !r.ok);
   return { resultados, falhas, resumo: `${resultados.length - falhas.length}/${resultados.length} testes passaram` };

@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Médica · Gestão de atestados</title>
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="/assets/css/style.css">
+<script type="module" src="/assets/js/saude/main.js"></script>
+</head>
+<body>
+<svg hidden>
+  <symbol id="i-alerta" viewBox="0 0 24 24"><path d="M12 4 2.8 20h18.4zM12 10v4m0 3v.01"/></symbol>
+  <symbol id="i-ok" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-relogio" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+</svg>
+<div class="faixa-teste" id="faixaTeste" hidden>Modo teste</div>
+
+<!-- Login da equipe: CPF, nascimento e código de acesso (obrigatório para quem tem) -->
+<main class="login" id="telaLogin" hidden>
+  <form class="login-cartao" id="formLogin" novalidate>
+    <img data-logo src="/assets/img/logo-mediquo.png" alt="MediQuo" width="167" height="35">
+    <div><h2 id="loginTitulo">Entrar</h2><p class="apoio" id="loginApoio"></p></div>
+    <div class="campo"><label for="cpf">CPF</label><input id="cpf" inputmode="numeric" autocomplete="off" placeholder="000.000.000-00" maxlength="14" aria-describedby="cpfErro"><small id="cpfErro" data-erro hidden></small></div>
+    <div class="campo"><label for="nasc">Data de nascimento</label><input id="nasc" inputmode="numeric" autocomplete="off" placeholder="dd/mm/aaaa" maxlength="10" aria-describedby="nascErro"><small id="nascErro" data-erro hidden></small></div>
+    <div class="campo" id="campoCodigo" hidden><label for="cod">Código de acesso</label><input id="cod" inputmode="numeric" autocomplete="off" maxlength="12" aria-describedby="codAjuda codErro"><small id="codAjuda">Se você recebeu um código, ele é obrigatório. Se não recebeu, deixe em branco.</small><small id="codErro" data-erro hidden></small></div>
+    <div class="nota nota-erro" id="erroLogin" role="alert" hidden><svg class="ic" aria-hidden="true"><use href="#i-alerta"/></svg><span id="erroLoginTexto"></span></div>
+    <button class="botao botao-total" id="btnEntrar" type="submit">Entrar</button>
+  </form>
+</main>
+
+<main class="login" id="telaCarregando" hidden>
+  <div class="login-cartao" aria-busy="true">
+    <img data-logo src="/assets/img/logo-mediquo.png" alt="MediQuo" width="167" height="35">
+    <p class="apoio" role="status">Carregando…</p>
+  </div>
+</main>
+
+<main class="login" id="telaFalha" hidden>
+  <div class="login-cartao">
+    <img data-logo src="/assets/img/logo-mediquo.png" alt="MediQuo" width="167" height="35">
+    <h2>Gestão de atestados</h2>
+    <div class="nota nota-erro" role="alert"><svg class="ic" aria-hidden="true"><use href="#i-alerta"/></svg><span id="falhaTexto"></span></div>
+    <button class="botao botao-total" id="btnTentarDeNovo" type="button">Tentar de novo</button>
+  </div>
+</main>
+
+<!-- /saude/: sempre MediQuo, as duas empresas -->
+<div id="telaSaude" hidden>
+  <header class="topo"><div class="topo-marca"><img data-logo src="/assets/img/logo-mediquo.png" alt="MediQuo" width="124" height="26"></div><div class="topo-info"><span id="saudeNome"></span><button class="botao botao-texto" id="saudeSair" type="button">Sair</button></div></header>
+  <main class="pagina pagina-larga">
+    <section class="cartao">
+      <h2>Fila de trabalho</h2>
+      <div class="nota"><svg class="ic" aria-hidden="true"><use href="#i-relogio"/></svg><span>A fila de trabalho, os casos e o parecer chegam nas próximas etapas.</span></div>
+    </section>
+  </main>
+  <footer class="rodape">Um serviço MediQuo</footer>
+</div>
+</body>
+</html>

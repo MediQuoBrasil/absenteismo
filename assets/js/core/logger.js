@@ -3,8 +3,9 @@
  *
  * Origem: nf-mediquo/assets/js/core/logger.js. Mudou: as falhas (`error`) também vão a um destino
  * registrado pela página (`registrarDestinoFalhas`), que as manda ao servidor pelo `log.cliente`.
- * O destino recebe só campos fixos (etapa = escopo do logger, código do erro e tempo), nunca a
- * mensagem nem o contexto: o mascaramento abaixo pega sequências de dígitos, não um CID como `M54.5`.
+ * O destino recebe só campos fixos (etapa = escopo do logger, código do erro, tempo e, se o contexto
+ * trouxer, o ID de correlação da ação que falhou), nunca a mensagem nem o contexto: o mascaramento
+ * abaixo pega sequências de dígitos, não um CID como `M54.5`.
  *
  * Nível "debug" é ativado com `?debug=1` na URL.
  */
@@ -16,6 +17,7 @@
  * @property {string} etapa   Escopo do logger (ex.: 'api-client').
  * @property {string} codigo  Código do erro (A-Z, 0-9, _).
  * @property {number} ms      Tempo até a falha, quando informado no contexto (`ms`), senão 0.
+ * @property {string} [cid]   ID de correlação da ação que falhou, quando informado no contexto (`cid`).
  */
 
 /** @type {Readonly<Record<LogLevel, number>>} */
@@ -24,6 +26,7 @@ const LEVEL_WEIGHT = Object.freeze({
 });
 
 const PADRAO_CODIGO = /^[A-Z][A-Z0-9_]{1,40}$/;
+const PADRAO_CID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 /** @type {((falha: FalhaRelatada) => void)|null} */
 let destinoFalhas = null;
@@ -122,7 +125,10 @@ const relatarFalha = (scope, error, context) => {
   enviandoFalha = true;
   try {
     const ms = Number.isInteger(context?.ms) && context.ms >= 0 ? context.ms : 0;
-    destinoFalhas({ etapa: scope, codigo: codigoDoErro(error), ms });
+    const cid = PADRAO_CID.test(String(context?.cid ?? '')) ? String(context.cid) : undefined;
+    destinoFalhas({
+      etapa: scope, codigo: codigoDoErro(error), ms, ...(cid ? { cid } : {}),
+    });
   } catch (_error) {
     // O destino nunca derruba quem registrou a falha.
   } finally {

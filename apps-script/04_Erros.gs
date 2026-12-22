@@ -2,7 +2,7 @@
  * @file Erros de domínio (Apps Script).
  *
  * Origem: nf-mediquo/apps-script/04_Erros.gs. Mudou: classe `ErroApp` e só os códigos deste
- * produto (os do Incremento 0 e os de sessão e limite, usados a partir do 1).
+ * produto (Incremento 0, mais login, bloqueio e registro inexistente a partir do Incremento 1).
  *
  * As classes ficam todas neste arquivo porque `extends` exige a classe-base já avaliada no
  * carregamento, e o Apps Script avalia os arquivos em ordem.
@@ -20,6 +20,9 @@ const CODIGOS_ERRO = Object.freeze({
   ACAO_DESCONHECIDA: 'ACAO_DESCONHECIDA',
   NAO_AUTORIZADO: 'NAO_AUTORIZADO',
   SESSAO_INVALIDA: 'SESSAO_INVALIDA',
+  CREDENCIAL_INVALIDA: 'CREDENCIAL_INVALIDA',
+  BLOQUEADO: 'BLOQUEADO',
+  NAO_ENCONTRADO: 'NAO_ENCONTRADO',
   LOCK_INDISPONIVEL: 'LOCK_INDISPONIVEL',
   LIMITE_REGISTROS: 'LIMITE_REGISTROS',
   ESCOPO_INVALIDO: 'ESCOPO_INVALIDO',
@@ -33,6 +36,9 @@ const MENSAGENS_USUARIO = Object.freeze({
   [CODIGOS_ERRO.ACAO_DESCONHECIDA]: 'Requisição inválida.',
   [CODIGOS_ERRO.NAO_AUTORIZADO]: 'Requisição não autorizada.',
   [CODIGOS_ERRO.SESSAO_INVALIDA]: 'Sua sessão terminou. Entre novamente.',
+  [CODIGOS_ERRO.CREDENCIAL_INVALIDA]: 'Não foi possível entrar. Confira os dados e tente de novo.',
+  [CODIGOS_ERRO.BLOQUEADO]: 'Acesso bloqueado depois de 3 tentativas erradas.',
+  [CODIGOS_ERRO.NAO_ENCONTRADO]: 'Registro não encontrado.',
   [CODIGOS_ERRO.LOCK_INDISPONIVEL]: 'Sistema ocupado. Tente novamente em instantes.',
   [CODIGOS_ERRO.LIMITE_REGISTROS]: 'Muitas tentativas seguidas. Aguarde alguns minutos.',
   [CODIGOS_ERRO.ESCOPO_INVALIDO]: 'Falha inesperada. Tente novamente.',

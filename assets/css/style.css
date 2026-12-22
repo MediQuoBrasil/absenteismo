@@ -92,6 +92,7 @@ fieldset.campo{border:0;padding:0}
 .filtros>.campo{flex:1 1 170px}
 .filtros-curto>.campo{flex:0 1 300px}
 .formulario{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:16px}
+.pilha{display:grid;gap:12px;min-width:0}
 
 /* ── Login e página inicial ── */
 .login{min-height:max(620px,100vh);display:grid;place-items:center;padding:48px 16px;background:var(--login-fundo)}

@@ -2,7 +2,8 @@
  * @file Normalização de texto, telefone e datas — funções sem estado.
  *
  * Origem: nf-mediquo/apps-script/05_Texto.gs. Mudou: celular com WhatsApp (D14), máscara de
- * telefone para relatórios e formatação de instantes no fuso de São Paulo.
+ * telefone para relatórios e formatação de instantes no fuso de São Paulo. Incremento 1: CPF de
+ * célula (zero à esquerda perdido), data de nascimento em `aaaa-mm-dd`, CPF mascarado e primeiro nome.
  */
 
 /**
@@ -65,6 +66,61 @@ const cpfValido = (digitos) => {
     return resto === 10 ? 0 : resto;
   };
   return dv(digitos.slice(0, 9)) === Number(digitos[9]) && dv(digitos.slice(0, 10)) === Number(digitos[10]);
+};
+
+/**
+ * CPF de uma célula ou de um campo: só dígitos, com os zeros à esquerda que o Excel tira de um CPF
+ * gravado como número (9 ou 10 dígitos viram 11). Não confere os dígitos verificadores.
+ * @param {unknown} valor
+ * @returns {string} 11 dígitos, ou '' fora do formato.
+ */
+const normalizarCpf = (valor) => {
+  const digitos = somenteDigitos(valor);
+  if (digitos.length < 9 || digitos.length > 11) return '';
+  return digitos.padStart(11, '0');
+};
+
+/**
+ * CPF para tela: `***.456.789-**` (só o meio, como no Portal de NF).
+ * @param {string} cpf 11 dígitos.
+ * @returns {string}
+ */
+const mascararCpf = (cpf) => (/^\d{11}$/.test(cpf) ? `***.${cpf.slice(3, 6)}.${cpf.slice(6, 9)}-**` : '***');
+
+/**
+ * Primeiro nome, para a saudação.
+ * @param {unknown} nome
+ * @returns {string}
+ */
+const primeiroNome = (nome) => normalizarEspacos(nome).split(' ')[0] || '';
+
+/**
+ * Confere se `aaaa-mm-dd` é uma data do calendário entre 1900 e 2100 (pura, sem fuso).
+ * @param {string} iso
+ * @returns {boolean}
+ */
+const dataIsoValida = (iso) => {
+  const achado = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso));
+  if (!achado) return false;
+  const [ano, mes, dia] = achado.slice(1).map(Number);
+  if (ano < 1900 || ano > 2100 || mes < 1 || mes > 12 || dia < 1) return false;
+  return dia <= new Date(Date.UTC(ano, mes, 0)).getUTCDate();
+};
+
+/**
+ * Data de uma célula ou de um campo, como `aaaa-mm-dd`. Aceita `dd/mm/aaaa`, `aaaa-mm-dd` e
+ * `Date` (célula com formato de data, lida no fuso de São Paulo).
+ * @param {unknown} valor
+ * @returns {string} '' se vazia ou inválida.
+ */
+const lerDataIso = (valor) => {
+  if (Object.prototype.toString.call(valor) === '[object Date]') {
+    return Number.isNaN(valor.getTime()) ? '' : Utilities.formatDate(valor, FUSO, 'yyyy-MM-dd');
+  }
+  const texto = normalizarEspacos(valor);
+  const br = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(texto);
+  const iso = br ? `${br[3]}-${br[2].padStart(2, '0')}-${br[1].padStart(2, '0')}` : texto;
+  return dataIsoValida(iso) ? iso : '';
 };
 
 /**

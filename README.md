@@ -2,9 +2,9 @@
 
 Webapp de gestão de absenteísmo: o colaborador envia o atestado e agenda uma consulta de acompanhamento com a médica do trabalho; a médica emite um parecer; o RH/DP acompanha. Backend em Google Apps Script (planilhas e Drive), frontend estático na Vercel.
 
-**Versão:** backend `0.1.1` (`apps-script/84_Versao.gs`) · frontend `0.1.1` (`assets/js/config/app.js`). As duas mudam juntas a cada entrega.
+**Versão:** backend `0.2.0` (`apps-script/84_Versao.gs`) · frontend `0.2.0` (`assets/js/config/app.js`). As duas mudam juntas a cada entrega.
 
-**Estado:** Incremento 0 (fundação): logs em camadas e `log.cliente`, versão, instalação, atualização, verificação, testes, menu, pausas, página `/teste/` e diagnóstico das integrações. Ainda não há login nem telas de uso.
+**Estado:** Incremento 1: configuração (empresas, temas, acessos), login das quatro frentes (colaborador e RH no endereço da empresa, médica em `/saude/`, admin em `/admin/`), código de acesso, bloqueio por escopo e desbloqueio, sessões por papel, aparência da empresa e encerramento de sessões. Sobre a fundação do Incremento 0 (logs em camadas, `log.cliente`, versão, instalação, verificação, testes, menu, pausas, `/teste/` e diagnóstico das integrações). Envio, agenda e painéis chegam nos próximos incrementos.
 
 - Como configurar: [`CONFIGURACAO.md`](CONFIGURACAO.md)
 - Como testar: [`TESTE.md`](TESTE.md)
@@ -14,21 +14,33 @@ Webapp de gestão de absenteísmo: o colaborador envia o atestado e agenda uma c
 ## Estrutura
 
 ```
-index.html              Página neutra MediQuo, sem login
+index.html              / (página neutra MediQuo) e /{código} (colaborador ou RH, D28): uma página só
+saude/index.html        Médica
+admin/index.html        Admin
 teste/index.html        Testes do navegador (sem login, sem API, só dados fictícios)
-vercel.json             CSP, noindex e cabeçalhos de segurança
+vercel.json             CSP, noindex, cabeçalhos de segurança e o rewrite de /{código}
 assets/css/style.css    Componentes e tema MediQuo (os temas das empresas vêm da API)
 assets/img/             Só a logo MediQuo
 assets/js/config/       Configuração pública (URL do Web App, versão). Sem segredos
-assets/js/core/         Genéricos: logger, erros, retry, ID de correlação
-assets/js/api/          Cliente do Web App e envio do log.cliente
+assets/js/core/         Genéricos: logger, erros, retry, ID de correlação, CPF e datas
+assets/js/api/          Cliente do Web App, token da sessão, código do endereço e log.cliente
+assets/js/ui/           DOM seguro (só textContent) e abas ARIA
+assets/js/tema/         Valida, aplica e lembra o tema da empresa (tokens e logo)
+assets/js/acesso/       Formulário de login
+assets/js/comum/        Ciclo da página com login (abrir, entrar, prazo, sair) e mensagens com código
+assets/js/inicio/       Entrada de / e /{código}
+assets/js/gestao/       Peças do RH e do admin (aparência)
+assets/js/saude/        Entrada da médica
+assets/js/admin/        Entrada e telas do admin (bloqueados, acessos, sessões, sistema)
 assets/js/teste/        Executor e suítes da página /teste/
 apps-script/            Backend: arquivos .gs colados no projeto vinculado à planilha de configuração
 ```
 
-| Faixa | Arquivos `.gs` (Incremento 0) |
+| Faixa | Arquivos `.gs` |
 |---|---|
 | 00–09 Base | 00_Config, 01_Cache, 02_Lock, 03_Http, 04_Erros, 05_Texto, 06_Cripto, 07_ModoTeste, 08_Estado, 09_Escopo |
+| 10–14 Acesso | 10_Acessos, 11_Auth, 12_Bloqueio, 13_Sessao, 14_Empresas (e tema) |
+| 20–21 Cadastro | 20_Colaboradores (índice do login; o cadastro chega no Incremento 2) |
 | 30–35 Casos | 35_Plataformas (reconhecimento de links) |
 | 50–54 Agenda | 51_AgendaZap |
 | 70–72 Logs | 70_LogNegocio, 71_LogTecnico, 72_LogCliente |
@@ -36,6 +48,20 @@ apps-script/            Backend: arquivos .gs colados no projeto vinculado à pl
 | 90–94 Testes e suporte | 90_Testes, 91_TestesIntegracao, 93_Diagnostico, 94_Cid11 |
 
 O navegador chama o Web App direto (sem funções nem segredos na Vercel). Toda leitura e escrita das regras de negócio passa por `09_Escopo.gs`, que exige o escopo (uma empresa ou todas) vindo da sessão no servidor.
+
+### Acesso
+
+| Frente | Login | Sessão |
+|---|---|---|
+| Colaborador (`/{código}`) | CPF + nascimento | sem expiração |
+| RH (`/{código}`) | CPF + nascimento + código (se tiver) | 48 h |
+| Médica (`/saude/`) | CPF + nascimento + código (se tiver) | 12 h |
+| Admin (`/admin/`) | CPF + nascimento + código (se tiver) | 12 h |
+
+- Toda página abre com uma chamada (`inicio.abrir`): frente do endereço, tema (só se mudou) e, com o token guardado, a sessão.
+- A sessão é gravada na aba Sessoes (só o SHA-256 do token), com o cache como camada rápida. Papel, empresa e pessoa vêm sempre dela, e ela fica presa ao endereço: o token de uma empresa não vale no endereço da outra.
+- 3 erros bloqueiam (escopos separados: colaborador e equipe); só o admin desbloqueia (tela ou menu da planilha). O bloqueio não derruba sessão aberta.
+- "Sair", inativar ou mudar papel/empresa na aba Acessos e "Encerrar sessões" (admin ou menu) encerram na hora.
 
 ### Logs
 
@@ -62,25 +88,32 @@ Nada aqui importa ou referencia o `nf-mediquo` em tempo de execução: o código
 | `apps-script/00_Config.gs` | `apps-script/00_Config.gs` | abas e chaves deste produto, IDs por modo, logs por ano, códigos de endereço |
 | `apps-script/01_Cache.gs` | `apps-script/01_Cache.gs` | `getAll`/`putAll`, valor comprimido em partes e versionado |
 | `apps-script/02_Lock.gs` | `apps-script/02_Lock.gs` | erro `ErroApp` |
-| `apps-script/03_Http.gs` | `apps-script/03_Http.gs` | ações deste produto, versão no ping, papel e empresa no log |
+| `apps-script/03_Http.gs` | `apps-script/03_Http.gs` | ações deste produto com papel exigido, endereço no envelope, versão no ping, papel e empresa no log, falha de sistema na aba Falhas |
 | `apps-script/04_Erros.gs` | `apps-script/04_Erros.gs` | `ErroApp` e códigos deste produto |
-| `apps-script/05_Texto.gs` | `apps-script/05_Texto.gs` | celular com WhatsApp, CPF, datas no fuso |
+| `apps-script/05_Texto.gs` | `apps-script/05_Texto.gs` | celular com WhatsApp, CPF (e zero à esquerda), datas no fuso, data de nascimento ISO |
 | `apps-script/06_Cripto.gs` | `apps-script/06_Cripto.gs` | SHA-256 e HMAC pelo `Utilities` nativo; sem PBKDF2/AES (sem pacote cifrado) |
 | `apps-script/07_ModoTeste.gs` | `apps-script/07_ModoTeste.gs` | troca de IDs em vez de prefixo de chave |
 | `apps-script/08_Estado.gs` | `apps-script/08_Estado.gs` | abas deste produto, empresa sempre na coluna B |
+| `apps-script/11_Auth.gs` | `apps-script/11_Auth.gs` | campos próprios (CPF, nascimento, código só na equipe), sem "Quem está acessando?", papel e empresa na sessão, sessão presa ao endereço, abertura da página |
+| `apps-script/12_Bloqueio.gs` | `apps-script/12_Bloqueio.gs` | chave CPF + escopo (colaborador/equipe), aba pela camada de escopo, ID opaco no desbloqueio |
+| `apps-script/13_Sessao.gs` | `apps-script/13_Sessao.gs` | sessão na planilha (hash do token) + cache + marca de encerrada, duração por papel, encerramento por empresa ou pessoa |
 | `apps-script/51_AgendaZap.gs` | `apps-script/51_AgendaZap.gs` | PATCH, novas tentativas, formulário por serviço, sem `cpfFicticio` |
 | `apps-script/70_LogNegocio.gs` | `apps-script/70_LogNegocio.gs` | abas Eventos, Integracoes e Falhas numa planilha por ano |
 | `apps-script/71_LogTecnico.gs` | `apps-script/71_LogTecnico.gs` | nada |
 | `apps-script/80_Gatilhos.gs` | `apps-script/80_Gatilhos.gs` | lista única de gatilhos e sincronização |
-| `apps-script/81_Menu.gs` | `apps-script/81_Menu.gs` | itens deste produto |
+| `apps-script/81_Menu.gs` | `apps-script/81_Menu.gs` | itens deste produto (Desbloquear CPF… nos dois escopos, Encerrar sessões… por empresa ou CPF) |
 | `apps-script/82_Instalacao.gs` | `apps-script/82_Instalacao.gs` | estrutura deste produto, `atualizarSistema` |
 | `apps-script/90_Testes.gs` | `apps-script/90_Testes.gs` | suítes deste produto, `executarTestes` |
 | `assets/js/core/errors.js` | `assets/js/core/errors.js` | nada |
+| `assets/js/ui/dom.js` | `assets/js/ui/dom.js` | nomes em português, ícones pelo `<symbol>` da página, troca de tela, confirmação em dois cliques |
+| `assets/js/acesso/login-view.js` | `assets/js/portal/login-view.js` | campos próprios com máscara, erro no campo, código opcional |
+| `assets/js/api/sessao-store.js` | `assets/js/portal/sessao-store.js` | `localStorage` (decisão tomada), uma chave por endereço ou frente |
+| `assets/js/admin/bloqueados-view.js` | `assets/js/gestao/desbloqueio-view.js` | tabela do padrão visual, ID opaco, papel e empresa |
 | `assets/js/core/retry.js` | `assets/js/core/retry.js` | nada |
 | `assets/js/core/logger.js` | `assets/js/core/logger.js` | falhas vão ao `log.cliente`, só com campos fixos |
-| `assets/js/api/api-client.js` | `assets/js/portal/api-client.js` | ID de correlação na resposta e no erro, modo silencioso, limite do corpo |
+| `assets/js/api/api-client.js` | `assets/js/portal/api-client.js` | ID de correlação na resposta e no erro, modo silencioso, limite do corpo, endereço no envelope |
 | `assets/js/config/app.js` | `assets/js/config/portal.js` | versão do frontend e limite do corpo |
-| `vercel.json` | `vercel.json` | CSP sem jsDelivr (ainda não usado), `X-Robots-Tag` |
+| `vercel.json` | `vercel.json` | CSP sem jsDelivr (ainda não usado), `X-Robots-Tag`, rewrite de `/{código}` |
 
 ---
 

@@ -111,3 +111,37 @@ const regravarComEscopo = (config, nomeAba, escopo, linhas) => {
   conferirEscritaNoEscopo(linhas.map((l) => l.valores), nomeAba, escopo);
   regravarLinhas(abaEstado(config, nomeAba), linhas);
 };
+
+/**
+ * Busca uma linha pela chave (coluna A, célula inteira) com `TextFinder`, sem ler a aba toda, e
+ * confere o escopo. Usado onde a chave é conhecida e a aba cresce (sessões).
+ * @param {ConfigSistema} config
+ * @param {string} nomeAba
+ * @param {unknown} escopo
+ * @param {string} chave
+ * @returns {LinhaTabela|null} `null` se não existir ou estiver fora do escopo.
+ */
+const buscarPorChaveComEscopo = (config, nomeAba, escopo, chave) => {
+  exigirEscopo(escopo);
+  const aba = abaEstado(config, nomeAba);
+  if (aba.getLastRow() < 2 || chave === '') return null;
+  const achado = aba.getRange(2, 1, aba.getLastRow() - 1, 1).createTextFinder(chave).matchEntireCell(true).findNext();
+  if (!achado) return null;
+  const linha = achado.getRow();
+  const valores = aba.getRange(linha, 1, 1, CABECALHOS_ESTADO[nomeAba].length).getValues()[0];
+  return filtrarPorEscopo([{ linha, valores }], nomeAba, escopo)[0] || null;
+};
+
+/**
+ * Inclui uma linha com `appendRow` (atômico entre execuções concorrentes: dispensa o lock),
+ * conferindo o escopo. Para inclusões isoladas no caminho rápido (sessão nova).
+ * @param {ConfigSistema} config
+ * @param {string} nomeAba
+ * @param {unknown} escopo
+ * @param {unknown[]} valores
+ * @returns {void}
+ */
+const anexarLinhaAtomicaComEscopo = (config, nomeAba, escopo, valores) => {
+  conferirEscritaNoEscopo([valores], nomeAba, escopo);
+  abaEstado(config, nomeAba).appendRow(valores);
+};

@@ -144,21 +144,24 @@ const prepararAbasConfig = (ss) => {
     [ABAS_CONFIG.TEXTOS]: TEXTOS_PADRAO.map((l) => [...l]),
   });
   ss.getSheetByName(ABAS_CONFIG.PARAMETROS).getRange('B:B').setNumberFormat('@');
-  ss.getSheetByName(ABAS_CONFIG.ACESSOS).getRange('C:D').setNumberFormat('@');
+  ss.getSheetByName(ABAS_CONFIG.ACESSOS).getRange('C:E').setNumberFormat('@');
   ss.getSheetByName(ABAS_CONFIG.EMPRESAS).getRange('C:D').setNumberFormat('@');
   removerAbaPadraoVazia(ss, Object.keys(CABECALHOS_CONFIG));
   return resumo;
 };
 
 /**
- * Prepara as abas de uma planilha de Estado (CPF e chaves de bloqueio como texto).
+ * Prepara as abas de uma planilha de Estado (CPF, nascimento, telefone, chaves de bloqueio e de
+ * sessão como texto).
  * @param {GoogleAppsScript.Spreadsheet.Spreadsheet} ss
  * @returns {string[]}
  */
 const prepararEstado = (ss) => {
   const resumo = prepararAbas(ss, CABECALHOS_ESTADO);
   ss.getSheetByName(ABAS_ESTADO.COLABORADORES).getRange('C:C').setNumberFormat('@');
+  ss.getSheetByName(ABAS_ESTADO.COLABORADORES).getRange('E:F').setNumberFormat('@');
   ss.getSheetByName(ABAS_ESTADO.BLOQUEIOS).getRange('A:A').setNumberFormat('@');
+  ss.getSheetByName(ABAS_ESTADO.SESSOES).getRange('A:B').setNumberFormat('@');
   removerAbaPadraoVazia(ss, Object.keys(CABECALHOS_ESTADO));
   return resumo;
 };
@@ -412,6 +415,7 @@ function instalarSistema() {
   try {
     const config = obterConfig();
     resumo.push(`✅ Configuração válida${config.teste.ativo ? ' · ⚠️ modo teste ligado' : ''}`);
+    config.avisos.forEach((aviso) => resumo.push(`⚠️ ${aviso}`));
     registrarEvento(config, {
       cid: Utilities.getUuid(), instante: Date.now(), empresa: '', papel: 'EDITOR',
       quem: Session.getEffectiveUser().getEmail(), cpfQuem: '', evento: 'Instalação', resultado: 'Concluída',

@@ -3,11 +3,12 @@
  *
  * Origem: nf-mediquo/assets/js/portal/api-client.js. Mudou: configuração de `config/app.js`,
  * ID de correlação devolvido junto da resposta e do erro (para o código curto na tela), limite do
- * corpo igual ao do servidor e modo `silencioso` (sem novas tentativas e sem log de erro), usado
- * pelo `log.cliente` para uma falha de envio não gerar outra.
+ * corpo igual ao do servidor, modo `silencioso` (sem novas tentativas e sem log de erro), usado
+ * pelo `log.cliente` para uma falha de envio não gerar outra, e o endereço da página no envelope
+ * (Incremento 1: a sessão do colaborador e do RH fica presa a ele).
  *
- * Envia `{acao, dados, cid, sessao}` como `text/plain` (requisição simples: sem preflight CORS, que
- * o Apps Script não atende). O Web App responde 200 com `{ok, codigo, dados|mensagem}`;
+ * Envia `{acao, dados, cid, sessao, endereco}` como `text/plain` (requisição simples: sem preflight
+ * CORS, que o Apps Script não atende). O Web App responde 200 com `{ok, codigo, dados|mensagem}`;
  * `ok:false` é resposta de negócio (devolvida). Exceção = falha de rede ou de infraestrutura.
  */
 
@@ -79,17 +80,29 @@ export const lerResposta = (texto, cid) => {
 };
 
 /**
+ * Corpo da requisição: só os campos preenchidos (pura).
+ * @param {{acao: string, dados: Record<string, unknown>, cid: string, sessao: string, endereco: string}} partes
+ * @returns {string}
+ */
+export const montarCorpo = ({
+  acao, dados, cid, sessao, endereco,
+}) => JSON.stringify({
+  acao, dados, cid, ...(sessao ? { sessao } : {}), ...(endereco ? { endereco } : {}),
+});
+
+/**
  * Uma tentativa de chamada.
  * @param {string} acao
  * @param {Record<string, unknown>} dados
  * @param {string} cid
- * @param {string} sessao Token ('' quando não há).
+ * @param {string} sessao   Token ('' quando não há).
+ * @param {string} endereco Código do endereço da página ('' em /saude/ e /admin/).
  * @returns {Promise<RespostaApi>}
  */
-const tentar = async (acao, dados, cid, sessao) => {
-  const corpo = JSON.stringify(sessao ? {
-    acao, dados, cid, sessao,
-  } : { acao, dados, cid });
+const tentar = async (acao, dados, cid, sessao, endereco) => {
+  const corpo = montarCorpo({
+    acao, dados, cid, sessao, endereco,
+  });
   if (corpo.length > APP_CONFIG.corpoMaxChars) throw new ErroApi('corpo acima do limite do servidor', { cid });
   let resposta;
   try {
@@ -114,19 +127,22 @@ const tentar = async (acao, dados, cid, sessao) => {
  * Chama uma ação do Apps Script.
  * @param {string} acao             Ex.: 'sistema.ping'.
  * @param {Record<string, unknown>} [dados]
- * @param {{idempotente?: boolean, sessao?: string, silencioso?: boolean}} [opcoes] Só ações
- *   idempotentes ganham novas tentativas. `sessao`: token, para ações autenticadas. `silencioso`:
- *   uma tentativa, sem log de erro (para o próprio `log.cliente`).
+ * @param {{idempotente?: boolean, sessao?: string, silencioso?: boolean, endereco?: string}} [opcoes]
+ *   Só ações idempotentes ganham novas tentativas. `sessao`: token, para ações autenticadas.
+ *   `silencioso`: uma tentativa, sem log de erro (para o próprio `log.cliente`). `endereco`: código
+ *   do endereço da página.
  * @returns {Promise<RespostaApi>} Inclusive `ok:false` (recusa de negócio).
  * @throws {ErroApi} Rede, HTTP, resposta inválida ou URL não configurada.
  */
-export const chamarApi = async (acao, dados = {}, { idempotente = false, sessao = '', silencioso = false } = {}) => {
+export const chamarApi = async (acao, dados = {}, {
+  idempotente = false, sessao = '', silencioso = false, endereco = '',
+} = {}) => {
   const cid = novoCid();
   if (!PADRAO_ACAO.test(acao)) throw new ErroApi(`ação inválida: ${acao}`, { cid });
   if (!APP_CONFIG.gasUrl) throw new ErroApi('URL do Web App não configurada (config/app.js)', { cid });
-  if (silencioso) return tentar(acao, dados, cid, sessao);
+  if (silencioso) return tentar(acao, dados, cid, sessao, endereco);
   const terminar = log.time(`api ${acao}`);
-  const resultado = await withRetry(() => tentar(acao, dados, cid, sessao), {
+  const resultado = await withRetry(() => tentar(acao, dados, cid, sessao, endereco), {
     label: `api ${acao}`,
     attempts: idempotente ? 3 : 1,
     baseDelayMs: 400,

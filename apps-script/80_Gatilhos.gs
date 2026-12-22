@@ -124,11 +124,22 @@ const rodarTarefa = (nome, tarefa) => {
 };
 
 /**
- * Mudança na planilha de configuração: limpa os caches derivados dela.
+ * Mudança na planilha de configuração: limpa os caches derivados dela e encerra na hora as sessões
+ * de equipe que deixaram de bater com a aba Acessos (inativado, papel ou empresa mudou). Com a
+ * configuração inválida, só limpa os caches (ninguém entra até corrigir).
  * @returns {void}
  */
 function aoMudarConfiguracao() {
-  rodarTarefa('aoMudarConfiguracao', () => ({ chavesRemovidas: limparCachesDoSistema() }));
+  rodarTarefa('aoMudarConfiguracao', () => {
+    const chavesRemovidas = limparCachesDoSistema();
+    let sessoesEncerradas = 'configuração inválida';
+    try {
+      sessoesEncerradas = revogarSessoesForaDaConfig(obterConfig(), Date.now());
+    } catch (erro) {
+      if (!(erro instanceof ConfigError)) throw erro;
+    }
+    return { chavesRemovidas, sessoesEncerradas };
+  });
 }
 
 /**

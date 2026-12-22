@@ -9,12 +9,20 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap">
 <link rel="stylesheet" href="/assets/css/style.css">
+<script type="module" src="/assets/js/inicio/main.js"></script>
 </head>
 <body>
 <svg hidden>
   <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></symbol>
+  <symbol id="i-alerta" viewBox="0 0 24 24"><path d="M12 4 2.8 20h18.4zM12 10v4m0 3v.01"/></symbol>
+  <symbol id="i-ok" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-relogio" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="i-cadeado" viewBox="0 0 24 24"><path d="M6 11h12v10H6zM8 11V8a4 4 0 0 1 8 0v3"/></symbol>
 </svg>
-<main class="login">
+<div class="faixa-teste" id="faixaTeste" hidden>Modo teste</div>
+
+<!-- / : página neutra MediQuo, sem login -->
+<main class="login" id="telaInicio" hidden>
   <div class="login-cartao">
     <img src="/assets/img/logo-mediquo.png" alt="MediQuo" width="167" height="35">
     <h2>Gestão de atestados</h2>
@@ -23,5 +31,73 @@
     <p class="subtitulo">Um serviço MediQuo</p>
   </div>
 </main>
+
+<!-- /{código}: abrindo (só aparece se a primeira resposta demorar) -->
+<main class="login" id="telaCarregando" hidden>
+  <div class="login-cartao" aria-busy="true">
+    <img data-logo src="/assets/img/logo-mediquo.png" alt="MediQuo" width="167" height="35">
+    <p class="apoio" role="status">Carregando…</p>
+  </div>
+</main>
+
+<!-- /{código}: falha ao abrir -->
+<main class="login" id="telaFalha" hidden>
+  <div class="login-cartao">
+    <img data-logo src="/assets/img/logo-mediquo.png" alt="MediQuo" width="167" height="35">
+    <h2>Gestão de atestados</h2>
+    <div class="nota nota-erro" role="alert"><svg class="ic" aria-hidden="true"><use href="#i-alerta"/></svg><span id="falhaTexto"></span></div>
+    <button class="botao botao-total" id="btnTentarDeNovo" type="button">Tentar de novo</button>
+  </div>
+</main>
+
+<!-- /{código}: login do colaborador (CPF e nascimento) ou do RH (com código de acesso) -->
+<main class="login" id="telaLogin" hidden>
+  <form class="login-cartao" id="formLogin" novalidate>
+    <img data-logo src="/assets/img/logo-mediquo.png" alt="MediQuo" width="167" height="35">
+    <div><h2 id="loginTitulo">Entrar</h2><p class="apoio" id="loginApoio"></p></div>
+    <div class="campo"><label for="cpf">CPF</label><input id="cpf" inputmode="numeric" autocomplete="off" placeholder="000.000.000-00" maxlength="14" aria-describedby="cpfErro"><small id="cpfErro" data-erro hidden></small></div>
+    <div class="campo"><label for="nasc">Data de nascimento</label><input id="nasc" inputmode="numeric" autocomplete="off" placeholder="dd/mm/aaaa" maxlength="10" aria-describedby="nascErro"><small id="nascErro" data-erro hidden></small></div>
+    <div class="campo" id="campoCodigo" hidden><label for="cod">Código de acesso</label><input id="cod" inputmode="numeric" autocomplete="off" maxlength="12" aria-describedby="codAjuda codErro"><small id="codAjuda">Se você recebeu um código, ele é obrigatório. Se não recebeu, deixe em branco.</small><small id="codErro" data-erro hidden></small></div>
+    <div class="nota nota-erro" id="erroLogin" role="alert" hidden><svg class="ic" aria-hidden="true"><use href="#i-alerta"/></svg><span id="erroLoginTexto"></span></div>
+    <button class="botao botao-total" id="btnEntrar" type="submit">Entrar</button>
+  </form>
+</main>
+
+<!-- /{código do colaborador}: celular primeiro, uma ação por tela -->
+<div id="telaColaborador" hidden>
+  <header class="topo"><div class="topo-marca"><img data-logo src="/assets/img/logo-mediquo.png" alt="MediQuo" width="124" height="26"></div><div class="topo-info"><span id="colabSaudacao"></span><button class="botao botao-texto" id="colabSair" type="button">Sair</button></div></header>
+  <main class="pagina">
+    <section class="cartao">
+      <h2>Enviar atestado</h2>
+      <div class="nota"><svg class="ic" aria-hidden="true"><use href="#i-relogio"/></svg><span>O envio do atestado e o agendamento da consulta de acompanhamento chegam na próxima etapa.</span></div>
+    </section>
+  </main>
+  <footer class="rodape">Um serviço MediQuo</footer>
+</div>
+
+<!-- /{código do RH}: só a própria empresa -->
+<div id="telaRh" hidden>
+  <header class="topo"><div class="topo-marca"><img data-logo src="/assets/img/logo-mediquo.png" alt="MediQuo" width="124" height="26"></div><div class="topo-info"><span id="rhTitulo">Gestão de atestados · RH</span><button class="botao botao-texto" id="rhSair" type="button">Sair</button></div></header>
+  <main class="pagina pagina-larga">
+    <div class="abas" role="tablist" aria-label="Seções do RH">
+      <button class="aba" role="tab" type="button" aria-selected="true" aria-controls="rh-painel">Painel</button>
+      <button class="aba" role="tab" type="button" aria-selected="false" aria-controls="rh-aparencia" tabindex="-1">Aparência</button>
+    </div>
+    <div class="painel-aba" id="rh-painel" role="tabpanel">
+      <section class="cartao">
+        <h2>Painel</h2>
+        <p class="apoio">Casos, colaboradores, cadastro e indicadores chegam nas próximas etapas.</p>
+      </section>
+    </div>
+    <div class="painel-aba" id="rh-aparencia" role="tabpanel" hidden>
+      <section class="cartao">
+        <h2>Aparência</h2>
+        <p class="apoio">Vale na hora para o RH e para os colaboradores da sua empresa, no login e nas telas.</p>
+        <div class="pilha" id="rhAparencia"></div>
+      </section>
+    </div>
+  </main>
+  <footer class="rodape">Um serviço MediQuo</footer>
+</div>
 </body>
 </html>
