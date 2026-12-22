@@ -1,0 +1,182 @@
+/**
+ * @file Verificação do sistema, só leitura (prompt 13.1).
+ *
+ * Um item por linha, com ✅, ⚠️ ou ❌: configuração, Script Properties, gatilhos, planilhas e
+ * pastas, AgendaZap (só GET), fila, cancelamentos pendentes, avisos, pausas, modo teste, versão
+ * publicada e funções de entrada (para achar um `.gs` que ficou de fora na colagem).
+ */
+
+/**
+ * Funções que o runtime, o menu ou o editor chamam pelo nome.
+ * @type {ReadonlyArray<string>}
+ */
+const FUNCOES_DE_ENTRADA = Object.freeze([
+  'doGet', 'doPost', 'onOpen', 'instalarSistema', 'atualizarSistema', 'verificarSistema', 'testarTudo',
+  'testarIntegracoes', 'diagnosticarIntegracoes', 'aoMudarConfiguracao', 'gatilhoDiario',
+  'menuAtualizarSistema', 'menuRecarregarConfiguracao', 'menuRodarTestes', 'menuVerificarSistema',
+  'menuDiagnosticarIntegracoes', 'menuAlternarPausaLembretes', 'menuAlternarPausaReconciliacao',
+]);
+
+/**
+ * Uma função de cada arquivo `.gs`: se faltar, o arquivo ficou de fora na colagem.
+ * `typeof` de um nome não declarado devolve 'undefined' sem lançar.
+ * @type {ReadonlyArray<[string, () => string]>}
+ */
+const SENTINELAS_DE_ARQUIVO = Object.freeze([
+  ['00_Config', () => typeof obterConfig],
+  ['01_Cache', () => typeof cacheLerVarios],
+  ['02_Lock', () => typeof comLockDoScript],
+  ['03_Http', () => typeof tratarRequisicao],
+  ['04_Erros', () => typeof ErroApp],
+  ['05_Texto', () => typeof celularValido],
+  ['06_Cripto', () => typeof sha256Hex],
+  ['07_ModoTeste', () => typeof idsDoModo],
+  ['08_Estado', () => typeof lerTabela],
+  ['09_Escopo', () => typeof lerComEscopo],
+  ['35_Plataformas', () => typeof reconhecerLink],
+  ['51_AgendaZap', () => typeof chamarAgendaZap],
+  ['70_LogNegocio', () => typeof registrarEvento],
+  ['71_LogTecnico', () => typeof logTecnico],
+  ['72_LogCliente', () => typeof acaoLogCliente],
+  ['80_Gatilhos', () => typeof sincronizarGatilhos],
+  ['81_Menu', () => typeof descreverErroMenu],
+  ['82_Instalacao', () => typeof garantirPlanilhasDeLogs],
+  ['83_Verificacao', () => typeof verificarSistemaComResultado],
+  ['84_Versao', () => typeof compararVersoes],
+  ['90_Testes', () => typeof executarTestes],
+  ['91_TestesIntegracao', () => typeof testarAgendaEscrita],
+  ['93_Diagnostico', () => typeof diagnosticarAgendaZap],
+  ['94_Cid11', () => typeof chamarOms],
+]);
+
+/** Item de fila parado há mais que isto (ms) vira ⚠️. */
+const FILA_ATRASO_MS = 30 * 60 * 1000;
+
+/**
+ * @typedef {Object} ResultadoVerificacao
+ * @property {string[]} linhas
+ * @property {boolean} temErro
+ */
+
+/**
+ * Funções e arquivos ausentes (pura sobre o ambiente).
+ * @returns {{funcoes: string[], arquivos: string[]}}
+ */
+const conferirFuncoesEArquivos = () => ({
+  funcoes: FUNCOES_DE_ENTRADA.filter((nome) => typeof globalThis[nome] !== 'function'),
+  arquivos: SENTINELAS_DE_ARQUIVO.filter(([, sentinela]) => sentinela() === 'undefined').map(([arquivo]) => arquivo),
+});
+
+/**
+ * Confere as abas de uma planilha de Estado (presença e cabeçalho).
+ * @param {GoogleAppsScript.Spreadsheet.Spreadsheet} ss
+ * @returns {string[]} Abas com problema.
+ */
+const conferirAbasEstado = (ss) => Object.keys(CABECALHOS_ESTADO).filter((nome) => {
+  const aba = ss.getSheetByName(nome);
+  if (!aba) return true;
+  const cabecalho = CABECALHOS_ESTADO[nome];
+  const atual = aba.getRange(1, 1, 1, cabecalho.length).getDisplayValues()[0];
+  return atual.some((celula, i) => celula !== cabecalho[i]);
+});
+
+/**
+ * Executa a verificação e devolve as linhas.
+ * @returns {ResultadoVerificacao}
+ */
+const verificarSistemaComResultado = () => {
+  const linhas = [];
+  const item = (simbolo, texto) => linhas.push(`${simbolo} ${texto}`);
+  const tentar = (rotulo, executar) => {
+    try {
+      executar();
+    } catch (erro) {
+      item('❌', `${rotulo}: ${erro instanceof ConfigError ? erro.message : 'falha inesperada (ver Execuções)'}`);
+      logErroTecnico('verificar', rotulo, erro);
+    }
+  };
+
+  const ausentes = conferirFuncoesEArquivos();
+  if (ausentes.arquivos.length === 0 && ausentes.funcoes.length === 0) {
+    item('✅', `Funções de entrada e os ${SENTINELAS_DE_ARQUIVO.length} arquivos .gs presentes`);
+  } else {
+    if (ausentes.arquivos.length > 0) item('❌', `Arquivo(s) .gs faltando: ${ausentes.arquivos.join(', ')}`);
+    if (ausentes.funcoes.length > 0) item('❌', `Função(ões) de entrada faltando: ${ausentes.funcoes.join(', ')}`);
+  }
+
+  const props = PropertiesService.getScriptProperties();
+  item(props.getProperty(PROPRIEDADES.AGENDAZAP) ? '✅' : '❌', `Propriedade ${PROPRIEDADES.AGENDAZAP}`);
+  item(props.getProperty(PROPRIEDADES.PEPPER) ? '✅' : '❌', `Propriedade ${PROPRIEDADES.PEPPER}`);
+  item(props.getProperty(PROPRIEDADES.OMS_ID) && props.getProperty(PROPRIEDADES.OMS_SEGREDO) ? '✅' : '⚠️',
+    `Propriedades ${PROPRIEDADES.OMS_ID} e ${PROPRIEDADES.OMS_SEGREDO} (tabela CID-11)`);
+
+  tentar('Gatilhos', () => {
+    const plano = planejarGatilhos(lerGatilhosExistentes(), GATILHOS_ESPERADOS, planilhaConfiguracao().getId());
+    if (plano.criar.length > 0) item('❌', `Gatilhos faltando: ${plano.criar.map((g) => g.handler).join(', ')} (rode instalarSistema)`);
+    else if (plano.remover.length > 0) item('⚠️', `${plano.remover.length} gatilho(s) a mais (rode instalarSistema para remover)`);
+    else item('✅', `Gatilhos: ${GATILHOS_ESPERADOS.map((g) => g.handler).join(', ')}`);
+  });
+
+  let config = null;
+  tentar('Configuração', () => {
+    config = obterConfig();
+    item('✅', `Configuração válida · ${Object.keys(config.enderecos).length} endereço(s) de empresa ativa`);
+  });
+
+  if (config !== null) {
+    const cfg = config;
+    if (cfg.teste.ativo) item('⚠️', `Modo teste ligado (telefones: ${cfg.teste.telefones.map(mascararTelefone).join(', ')})`);
+    if (cfg.pausas.lembretes) item('⚠️', 'Lembretes pausados');
+    if (cfg.pausas.reconciliacao) item('⚠️', 'Reconciliação pausada');
+
+    tentar('Planilha de Estado', () => {
+      const problemas = conferirAbasEstado(planilhaEstado(cfg));
+      if (problemas.length > 0) item('⚠️', `Estado: abas a preparar (${problemas.join(', ')}); rode instalarSistema`);
+      else item('✅', `Planilha de Estado do modo ${cfg.teste.ativo ? 'teste' : 'produção'} com as ${Object.keys(CABECALHOS_ESTADO).length} abas`);
+    });
+    tentar('Planilha de logs', () => {
+      const ano = partesLocais(Date.now()).ano;
+      const id = idLogsDoAno(cfg, ano);
+      if (id === null) {
+        item('❌', `Planilha de logs de ${ano} não existe (rode instalarSistema)`);
+        return;
+      }
+      abrirPlanilhaConfigurada(id, `logs ${ano}`);
+      item('✅', `Planilha de logs de ${ano} acessível`);
+    });
+    tentar('Fila e agendamentos', () => {
+      const agora = Date.now();
+      const todas = { empresa: ESCOPO_TODAS };
+      const fila = lerComEscopo(cfg, ABAS_ESTADO.FILA, todas);
+      const atrasados = fila.filter((l) => l.valores[5] === 'PENDENTE'
+        && (instanteDaCelula(l.valores[7]) ?? agora) < agora - FILA_ATRASO_MS);
+      item(atrasados.length > 0 ? '⚠️' : '✅', `Fila de lembretes: ${fila.length} item(ns), ${atrasados.length} atrasado(s)`);
+      const pendentes = lerComEscopo(cfg, ABAS_ESTADO.AGENDAMENTOS, todas).filter((l) => String(l.valores[11] ?? '') !== '');
+      item(pendentes.length > 0 ? '⚠️' : '✅', `Cancelamentos pendentes no AgendaZap: ${pendentes.length}`);
+      const avisos = lerComEscopo(cfg, ABAS_ESTADO.AVISOS, todas).filter((l) => l.valores[8] === 'ABERTO');
+      item(avisos.length > 0 ? '⚠️' : '✅', `Avisos abertos: ${avisos.length}`);
+    });
+    tentar('Versão', () => {
+      const r = compararVersoes(VERSAO_BACKEND, cfg.webAppUrl ? consultarVersaoPublicada(cfg.webAppUrl) : null);
+      item(r.simbolo, r.texto);
+    });
+  }
+
+  if (props.getProperty(PROPRIEDADES.AGENDAZAP)) {
+    tentar('AgendaZap', () => {
+      const r = chamarAgendaZap('get', '/lista_servicos');
+      item(r.status === 200 ? '✅' : '❌', `AgendaZap respondendo (GET /lista_servicos: HTTP ${r.status}, ${r.ms} ms)`);
+    });
+  }
+  return { linhas, temErro: linhas.some((l) => l.startsWith('❌')) };
+};
+
+/**
+ * Verificação pelo editor ou pelo menu. Selecione no editor e clique em Executar.
+ * @returns {string[]}
+ */
+function verificarSistema() {
+  const { linhas } = verificarSistemaComResultado();
+  linhas.forEach((linha) => console.log(linha));
+  return linhas;
+}

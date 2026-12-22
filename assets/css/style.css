@@ -1,0 +1,218 @@
+/*
+ * Estilo do sistema de absenteísmo. Uma estrutura para todos os temas: o tema troca só os tokens
+ * (custom properties) e a logo, aplicados pelo JavaScript com style.setProperty (CSP sem estilo
+ * embutido). Aqui fica só o tema MediQuo, padrão de toda página até o tema da empresa chegar.
+ * Os temas das empresas vêm da planilha de configuração, pela API. Componentes e regras: referência
+ * de frontend do produto (fora do repositório).
+ */
+
+/* ── Tema MediQuo (padrão) ── */
+:root {
+  --esquema: dark;
+  --fundo: #17171c; --superficie: #25252b; --superficie-2: #2e2e36;
+  --borda: #3a3a43; --texto: #ececee; --texto-2: #bebec7; --texto-3: #9898a1;
+  --primaria: #c084fc; --titulo: #ececee;
+  --acao: #c084fc; --acao-hover: #d2a6ff; --sobre-acao: #18181b;
+  --topo-fundo: linear-gradient(165deg, #3a1160, #130a1e); --topo-texto: #ffffff; --marca-fundo: transparent;
+  --destaque-fundo: #3a1160; --destaque-texto: #ffffff; --destaque-filete: #c084fc;
+  --login-fundo: linear-gradient(#d8b4fe17 1px, #0000 1px) 50% 50%/48px 48px, linear-gradient(90deg, #d8b4fe17 1px, #0000 1px) 50% 50%/48px 48px, linear-gradient(165deg, #3a1160, #130a1e);
+  --login-cartao: #150d21;
+  --fonte-titulo: 'Inter', sans-serif; --fonte-texto: 'Inter', sans-serif;
+  --titulo-peso: 700; --titulo-caixa: none; --titulo-espaco: -0.01em;
+  --botao-peso: 600; --botao-caixa: none;
+  --campo-fundo: #1e1e24; --campo-borda: #76767c; --campo-lados: 1px; --campo-recuo: 14px;
+  --raio-campo: 10px; --raio-botao: 26px; --raio-cartao: 20px; --raio-etiqueta: 999px;
+  --sombra: 0 24px 48px -32px #000000cc;
+  --erro: #ff9d96; --erro-fundo: #4a2427; --ok: #7fdca0; --ok-fundo: #1d3b2a;
+  --aviso: #ffd27a; --aviso-fundo: #43341a; --info: #d8b4fe; --info-fundo: #3a2a52;
+  --grafico-1: #a05cf0; --grafico-2: #1497ab; --grafico-neutro: #8b8b95;
+}
+
+/* ── Base ── */
+*,*::before,*::after{box-sizing:border-box;margin:0}
+[hidden]{display:none!important}
+html{color-scheme:var(--esquema);-webkit-text-size-adjust:100%}
+body{background:var(--fundo);color:var(--texto);font:400 16px/1.55 var(--fonte-texto);min-height:100vh}
+h1,h2,h3{font-family:var(--fonte-titulo);font-weight:var(--titulo-peso);text-transform:var(--titulo-caixa);letter-spacing:var(--titulo-espaco);color:var(--titulo);line-height:1.2;text-wrap:balance}
+h2{font-size:1.5rem}h3{font-size:1.125rem}
+a{color:var(--primaria)}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--primaria);outline-offset:2px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.ic{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+/* ── Topo e logo: a logo fica sempre na área da marca, sem mudar de cor ── */
+.topo{display:flex;align-items:stretch;gap:16px;min-height:60px;background:var(--topo-fundo);color:var(--topo-texto)}
+.topo-marca{display:flex;align-items:center;padding:0 20px;background:var(--marca-fundo)}
+.topo-marca img{height:26px;width:auto;max-width:170px;object-fit:contain}
+.topo-info{display:flex;align-items:center;justify-content:space-between;gap:12px;flex:1;min-width:0;padding-right:16px}
+.topo-info span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.topo :focus-visible{outline-color:var(--topo-texto)}
+.faixa-teste{background:var(--aviso-fundo);color:var(--aviso);text-align:center;font-weight:600;font-size:.875rem;padding:6px 16px}
+
+/* ── Estrutura ── */
+.pagina{max-width:560px;margin:0 auto;padding:20px 16px 40px;display:grid;gap:20px}
+.pagina-larga{max-width:1120px}
+.cartao{background:var(--superficie);border-radius:var(--raio-cartao);box-shadow:var(--sombra);padding:24px;display:grid;align-content:start;gap:16px;min-width:0}
+.linha{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.acoes{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.apoio{color:var(--texto-2);font-size:.9375rem}
+.subtitulo{color:var(--texto-3);font-size:.8125rem}
+.rodape{text-align:center;color:var(--texto-3);font-size:.8125rem;padding:16px}
+
+/* ── Abas (RH, médica, admin): padrão ARIA tabs ── */
+.abas{display:flex;gap:4px;overflow-x:auto;border-bottom:1px solid var(--borda)}
+.aba{min-height:48px;padding:0 16px;border:0;border-bottom:3px solid transparent;background:none;color:var(--texto-2);font-weight:600;cursor:pointer;white-space:nowrap}
+.aba:hover{color:var(--texto)}
+.aba[aria-selected=true]{color:var(--primaria);border-bottom-color:var(--primaria)}
+.painel-aba{display:grid;gap:20px;min-width:0}
+
+/* ── Botões: uma ação principal por bloco ── */
+.botao{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 24px;border:1px solid transparent;border-radius:var(--raio-botao);background:var(--acao);color:var(--sobre-acao);font-weight:var(--botao-peso);text-transform:var(--botao-caixa);cursor:pointer;text-decoration:none}
+.botao:hover{background:var(--acao-hover)}
+.botao:disabled{opacity:.5;cursor:not-allowed}
+.botao-2{background:transparent;color:var(--primaria);border-color:var(--primaria)}
+.botao-2:hover{background:var(--info-fundo)}
+.botao-texto{background:transparent;color:inherit;min-height:44px;padding:0 12px}
+.botao-texto:hover{background:#80808030}
+.botao-icone{min-height:44px;width:44px;padding:0;background:transparent;color:var(--primaria)}
+.botao-icone:hover{background:var(--info-fundo)}
+.botao-total{width:100%}
+
+/* ── Campos e filtros ── */
+.campo{display:grid;gap:6px;min-width:0}
+.campo label,.campo legend{font-size:.875rem;font-weight:600;color:var(--texto-2)}
+.campo input,.campo select{width:100%;height:48px;padding:0 var(--campo-recuo);background:var(--campo-fundo);border:1px solid var(--campo-borda);border-width:var(--campo-lados) var(--campo-lados) 1px;border-radius:var(--raio-campo)}
+.campo textarea{width:100%;min-height:168px;padding:12px max(var(--campo-recuo),12px);background:var(--campo-fundo);border:1px solid var(--campo-borda);border-radius:min(var(--raio-campo),12px);line-height:1.5;resize:vertical}
+.campo small{color:var(--texto-3);font-size:.8125rem}
+.campo-erro input{border-color:var(--erro)}
+.campo-erro small{color:var(--erro)}
+fieldset.campo{border:0;padding:0}
+.filtros{display:flex;flex-wrap:wrap;gap:12px 16px;align-items:end}
+.filtros>.campo{flex:1 1 170px}
+.filtros-curto>.campo{flex:0 1 300px}
+.formulario{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:16px}
+
+/* ── Login e página inicial ── */
+.login{min-height:max(620px,100vh);display:grid;place-items:center;padding:48px 16px;background:var(--login-fundo)}
+.login-cartao{width:min(420px,100%);background:var(--login-cartao);border-radius:var(--raio-cartao);box-shadow:0 32px 64px -32px #00000099;padding:36px 28px;display:grid;gap:20px}
+.login-cartao>img{height:34px;max-width:100%;object-fit:contain;justify-self:center}
+
+/* ── Envio ── */
+.envio{display:grid;justify-items:center;gap:8px;text-align:center;padding:28px 16px;border:2px dashed var(--campo-borda);border-radius:var(--raio-cartao);background:var(--superficie-2);cursor:pointer}
+.envio:hover{border-color:var(--primaria)}
+.envio .ic{width:32px;height:32px;color:var(--primaria)}
+.ajuda summary{cursor:pointer;color:var(--primaria);font-weight:600;min-height:44px;display:flex;align-items:center}
+.ajuda ol{padding-left:20px;display:grid;gap:4px;color:var(--texto-2);font-size:.9375rem}
+
+/* ── Consulta em destaque ── */
+.destaque{background:var(--destaque-fundo);color:var(--destaque-texto);border-radius:var(--raio-cartao);padding:24px;display:grid;gap:8px;border-bottom:4px solid var(--destaque-filete)}
+.destaque h2{color:inherit}
+
+/* ── Opções (agenda, aparência, seletores segmentados) ── */
+.opcoes{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:8px;border:0;padding:0}
+.opcao{position:relative}
+.opcao input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.opcao span{display:grid;place-items:center;min-height:48px;border:1px solid var(--campo-borda);border-radius:var(--raio-botao);background:var(--superficie-2);font-variant-numeric:tabular-nums;text-align:center;line-height:1.25}
+.opcao input:checked+span{background:var(--info-fundo);color:var(--info);border:2px solid var(--primaria);font-weight:600}
+.opcao input:focus-visible+span{outline:3px solid var(--primaria);outline-offset:2px}
+.opcao input:disabled+span{opacity:.5}
+.segmentado{display:flex;flex-wrap:wrap;gap:6px;border:0;padding:0}
+.segmentado .opcao span{min-height:44px;padding:0 16px}
+
+/* ── Avisos e etiquetas: sempre ícone + texto ── */
+.nota{display:flex;gap:12px;padding:14px 16px;border-radius:min(var(--raio-botao),12px);background:var(--info-fundo);color:var(--info)}
+.nota-aviso{background:var(--aviso-fundo);color:var(--aviso)}
+.nota-erro{background:var(--erro-fundo);color:var(--erro)}
+.nota-ok{background:var(--ok-fundo);color:var(--ok)}
+.etiqueta{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:var(--raio-etiqueta);font-size:.8125rem;font-weight:600;white-space:nowrap;background:var(--info-fundo);color:var(--info)}
+.etiqueta .ic{width:14px;height:14px}
+.e-aviso{background:var(--aviso-fundo);color:var(--aviso)}.e-ok{background:var(--ok-fundo);color:var(--ok)}.e-erro{background:var(--erro-fundo);color:var(--erro)}
+.e-neutra{background:var(--superficie-2);color:var(--texto-2);box-shadow:inset 0 0 0 1px var(--borda)}
+.historico{list-style:none;padding:0}
+.historico li{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 0;border-top:1px solid var(--borda)}
+
+/* ── Avisos do painel: lista recolhível no topo de RH e admin ── */
+.avisos{background:var(--superficie);border-radius:var(--raio-cartao);box-shadow:var(--sombra);min-width:0}
+.avisos>summary{display:flex;align-items:center;gap:10px;min-height:56px;padding:0 24px;cursor:pointer;font-weight:600}
+.avisos[open]>summary{border-bottom:1px solid var(--borda)}
+.avisos>.rolagem{padding:8px 24px 20px}
+
+/* ── Dados do caso ── */
+.dados{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px 20px}
+.dados div{display:grid;gap:2px;min-width:0}
+.dados dt{font-size:.8125rem;color:var(--texto-3)}
+.dados dd{margin:0;font-weight:600}
+
+/* ── Indicadores ── */
+.indicadores{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:16px}
+.cartao .indicadores{grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:12px}
+.indicador{background:var(--superficie);border-radius:var(--raio-cartao);box-shadow:var(--sombra);padding:20px;display:grid;align-content:start;gap:2px}
+.indicador b{display:block;font:var(--titulo-peso) 2rem/1.15 var(--fonte-titulo);color:var(--titulo);font-variant-numeric:tabular-nums}
+.indicador small{color:var(--texto-3);font-size:.8125rem}
+.indicador-plano{background:var(--superficie-2);box-shadow:inset 0 0 0 1px var(--borda)}
+
+/* ── Painel (dashboard): grade de cartões ── */
+.painel{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));gap:20px}
+.painel .largo{grid-column:1/-1}
+.multiplos{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:28px}
+.largo .multiplos{grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))}
+.multiplos figure{display:grid;gap:10px;min-width:0}
+.multiplos figcaption{display:grid}
+
+/* ── Colunas: barras de até 24px, ponta arredondada de 4px, 2px entre barras vizinhas ── */
+.grafico{position:relative;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;align-items:end;gap:12px;border-bottom:1px solid var(--borda);height:180px;margin-top:18px}
+.grafico-ref{margin-right:92px}
+.grupo{display:flex;align-items:flex-end;justify-content:center;gap:2px;height:100%}
+.barra{position:relative;width:22px;height:var(--v);border-radius:4px 4px 0 0;background:var(--grafico-1)}
+.barra-2{background:var(--grafico-2)}
+.barra-neutra{background:var(--grafico-neutro)}
+.barra:hover{filter:brightness(1.12)}
+.barra i{position:absolute;bottom:100%;left:50%;translate:-50% 0;font:500 .75rem/1.6 var(--fonte-texto);font-style:normal;color:var(--texto-2);white-space:nowrap}
+.meses{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:12px;text-align:center;font-size:.8125rem;color:var(--texto-3)}
+.grafico-ref+.meses{margin-right:92px}
+.grafico-ref .barra i{z-index:1;padding:0 3px;border-radius:3px;background:var(--superficie)}
+.ref{position:absolute;left:0;right:0;bottom:var(--v);border-top:1.5px dashed var(--texto-2);pointer-events:none}
+.ref-2{border-top-style:dotted;border-top-width:2px}
+.ref span{position:absolute;left:100%;bottom:-.1em;padding-left:8px;font-size:.75rem;line-height:1.2;color:var(--texto-2);white-space:nowrap}
+.ref-abaixo span{bottom:auto;top:-.3em}
+.marco{position:absolute;top:-18px;bottom:0;left:calc((100% + 12px) * var(--n) / var(--total) - 6px);border-left:1px solid var(--texto-3);pointer-events:none}
+.marco span{position:absolute;top:0;left:6px;font-size:.75rem;line-height:1.2;color:var(--texto-3);white-space:nowrap}
+
+/* ── Barras horizontais (faixas, funil, motivos) e barra empilhada 100% ── */
+.hbarras{list-style:none;padding:0;display:grid;gap:10px}
+.hbarras li{display:grid;grid-template-columns:minmax(96px,34%) 1fr 3.25em;align-items:center;gap:12px;font-size:.9375rem}
+.hbarras .trilha{display:flex;height:16px}
+.hbarras .trilha i{display:block;width:var(--v);min-width:2px;border-radius:0 4px 4px 0;background:var(--grafico-1)}
+.hbarras .trilha i.neutra{background:var(--grafico-neutro)}
+.hbarras b{font-weight:600;text-align:right;font-variant-numeric:tabular-nums}
+.empilhada{gap:2px}
+.empilhada i{flex:var(--n) 1 0;width:auto!important;border-radius:0!important}
+.empilhada i:last-child{border-radius:0 4px 4px 0!important}
+.empilhada .s2{background:var(--grafico-2)}
+.empilhada .s3{background:var(--grafico-neutro)}
+
+/* ── Legenda: amostra de cor ao lado do texto; o texto nunca usa a cor da série ── */
+.legenda{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:.875rem;color:var(--texto-2)}
+.legenda span::before{content:"";display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;background:var(--grafico-1);vertical-align:-1px}
+.legenda .l2::before{background:var(--grafico-2)}
+.legenda .ln::before{background:var(--grafico-neutro)}
+.legenda .lr::before,.legenda .lr2::before{width:18px;height:0;border-radius:0;background:none;border-top:1.5px dashed var(--texto-2);vertical-align:4px}
+.legenda .lr2::before{border-top:2px dotted var(--texto-2)}
+.tabela-equivalente summary{cursor:pointer;color:var(--primaria);font-size:.875rem;font-weight:600;min-height:44px;display:flex;align-items:center}
+
+/* ── Tabela ── */
+.rolagem{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:.9375rem}
+th{text-align:left;font-size:.8125rem;font-weight:600;color:var(--texto-3)}
+th,td{padding:10px 20px 10px 0;border-bottom:1px solid var(--borda);white-space:nowrap}
+td small{display:block;color:var(--texto-3);font-size:.75rem}
+.num{text-align:right;font-variant-numeric:tabular-nums}
+
+/* ── Escolha de aparência (RH e admin) ── */
+.aparencias{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;border:0;padding:0}
+.aparencias .opcao span{min-height:72px;padding:10px 16px;gap:2px}
+.aparencias .opcao small{font-weight:400;font-size:.8125rem;color:var(--texto-2)}
+
+@media (max-width:480px){.cartao,.destaque{padding:20px}.topo-marca{padding:0 14px}.topo-marca img{height:22px;max-width:120px}.grafico-ref,.grafico-ref+.meses{margin-right:78px}}
+@media (prefers-reduced-motion:no-preference){.botao,.opcao span,.envio,.aba{transition:background-color .15s,border-color .15s,color .15s}}

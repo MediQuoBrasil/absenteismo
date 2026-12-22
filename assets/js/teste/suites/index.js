@@ -1,0 +1,12 @@
+/**
+ * @file Lista das suítes da página /teste/. Cada incremento acrescenta as suas aqui.
+ */
+
+import { suiteLogger, suiteCorrelacao, suiteErros } from './core.js';
+import { suiteConfig, suiteApi, suiteLogCliente } from './api.js';
+
+/** @type {ReadonlyArray<import('../runner.js').Suite>} */
+// eslint-disable-next-line import/prefer-default-export -- padrão do projeto: exports nomeados.
+export const SUITES = Object.freeze([
+  suiteConfig, suiteLogger, suiteCorrelacao, suiteErros, suiteApi, suiteLogCliente,
+]);

@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Testes do navegador · Gestão de atestados</title>
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="/assets/css/style.css">
+<script type="module" src="/assets/js/teste/main.js"></script>
+</head>
+<body>
+<header class="topo">
+  <div class="topo-marca"><img src="/assets/img/logo-mediquo.png" alt="MediQuo" width="124" height="26"></div>
+  <div class="topo-info"><span>Testes do navegador</span><span id="versao"></span></div>
+</header>
+<main class="pagina pagina-larga">
+  <section class="cartao">
+    <h2>Resultado</h2>
+    <div class="nota" role="status" aria-live="polite"><strong id="resumo">Rodando…</strong></div>
+    <p class="subtitulo" id="tempo"></p>
+    <ul class="historico" id="falhas" hidden></ul>
+  </section>
+  <section class="cartao">
+    <h2>Suítes</h2>
+    <ul class="historico" id="suites"></ul>
+  </section>
+</main>
+<footer class="rodape">Um serviço MediQuo · só dados fictícios, sem chamada à API</footer>
+</body>
+</html>
