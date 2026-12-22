@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gestão de absenteísmo · demonstração</title>
+<meta name="claude:search" content="Demonstração navegável do webapp de gestão de absenteísmo da MediQuo, sem backend e com dados fictícios. Mostra a frente do colaborador (envio do atestado e agendamento), a frente da médica (leitura do atestado, autenticidade e parecer em PDF), a visão do RH com casos, colaboradores, pareceres e dashboard, e o admin. O visual alterna entre o tema da empresa e o da MediQuo.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Roboto:wght@300;400;500;700&family=Montserrat:wght@600;700&family=Work+Sans:wght@400;600&family=Caveat:wght@500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/demo/demo.css">
+<script src="/demo/demo.js" defer></script>
+</head>
+<body>
+
+<header class="demo" aria-label="Controles da demonstração">
+  <b>Gestão de absenteísmo</b><span class="tag">Demonstração · dados fictícios</span>
+  <nav id="rotas">
+    <button data-rota="colaborador">Colaborador</button>
+    <button data-rota="medica">Médica</button>
+    <button data-rota="rh">RH</button>
+    <button data-rota="admin">Admin</button>
+  </nav>
+  <span class="esp"></span>
+  <label id="lb-emp">Empresa <select id="sel-emp"><option value="koch">Koch</option><option value="unidasul">UnidaSul</option></select></label>
+  <label id="lb-vis">Visual <select id="sel-vis"><option value="empresa">Da empresa</option><option value="mediquo">MediQuo</option></select></label>
+  <span class="hoje">Hoje: 14/04/2027 10:32</span>
+  <button class="reset" id="btn-reset" type="button">Reiniciar</button>
+</header>
+
+<main id="app"></main>
+<div id="camada"></div>
+
+<svg class="sprite" width="0" height="0" aria-hidden="true">
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 16V4m0 0-5 5m5-5 5 5M4 20h16"/></symbol>
+  <symbol id="i-doc" viewBox="0 0 24 24"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></symbol>
+  <symbol id="i-ok" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></symbol>
+  <symbol id="i-alerta" viewBox="0 0 24 24"><path d="M12 3 2 20h20z"/><path d="M12 10v4m0 3v.01"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m9 9 6 6m0-6-6 6"/></symbol>
+  <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4m8-4v4"/></symbol>
+  <symbol id="i-relogio" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="i-olho" viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-baixar" viewBox="0 0 24 24"><path d="M12 4v12m0 0-5-5m5 5 5-5M4 20h16"/></symbol>
+  <symbol id="i-busca" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></symbol>
+  <symbol id="i-escudo" viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/></symbol>
+  <symbol id="i-volta" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+  <symbol id="i-sino" viewBox="0 0 24 24"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10 20a2 2 0 0 0 4 0"/></symbol>
+  <symbol id="i-gira" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></symbol>
+  <symbol id="i-msg" viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-12 7l-5 1 1-4a8 8 0 1 1 16-4z"/></symbol>
+  <symbol id="i-lupa-doc" viewBox="0 0 24 24"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h5"/><path d="M14 3v6h6v3"/><circle cx="17" cy="17" r="3"/><path d="m22 22-2.5-2.5"/></symbol>
+</svg>
+
+</body>
+</html>
