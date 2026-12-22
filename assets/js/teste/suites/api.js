@@ -27,7 +27,7 @@ const EDGE = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTM
  */
 const entradaValida = () => ({
   frente: 'colaborador',
-  codigoEndereco: 'colabAAAAAAAAAAAAAAAA1',
+  codigoEndereco: 'portal-a',
   tipo: 'falha',
   etapa: 'leitura.pdf',
   codigo: 'PDF_CORRUPT',
@@ -70,10 +70,11 @@ export const suiteLogCliente = suite('log.cliente', [
   ['Campos fora do formato: nada é enviado', () => {
     [
       { frente: 'outra' }, { tipo: 'texto' }, { etapa: 'Leitura do PDF' }, { codigo: '' }, { codigo: 'erro livre' },
-      { ms: -1 }, { ms: 700000 }, { metodo: 'foto' }, { codigoEndereco: 'curto' },
+      { ms: -1 }, { ms: 700000 }, { metodo: 'foto' }, { codigoEndereco: 'x' }, { codigoEndereco: 'rh dp' },
       { ambiente: { navegador: '<script>', sistema: 'x' } },
     ].forEach((troca, i) => afirmarIgual(montarRegistroCliente({ ...entradaValida(), ...troca }), null, `caso ${i}`));
     afirmarIgual(montarRegistroCliente({ ...entradaValida(), tipo: 'tempo', codigo: '' }).tipo, 'tempo', 'tempo sem código');
+    afirmarIgual(montarRegistroCliente({ ...entradaValida(), codigoEndereco: '/Portal-B/' }).codigoEndereco, 'portal-b', 'caminho normalizado');
   }],
   ['Navegador e sistema resumidos', () => {
     const a = ambienteDoNavegador(ANDROID);
@@ -88,7 +89,7 @@ export const suiteLogCliente = suite('log.cliente', [
     const enviados = [];
     const enviador = criarEnviadorLogCliente({
       frente: 'colaborador',
-      codigoEndereco: 'colabAAAAAAAAAAAAAAAA1',
+      codigoEndereco: 'portal-a',
       userAgent: ANDROID,
       enviar: async (dados) => {
         enviados.push(dados);

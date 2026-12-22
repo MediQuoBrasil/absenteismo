@@ -2,7 +2,7 @@
 
 Webapp de gestão de absenteísmo: o colaborador envia o atestado e agenda uma consulta de acompanhamento com a médica do trabalho; a médica emite um parecer; o RH/DP acompanha. Backend em Google Apps Script (planilhas e Drive), frontend estático na Vercel.
 
-**Versão:** backend `0.1.0` (`apps-script/84_Versao.gs`) · frontend `0.1.0` (`assets/js/config/app.js`). As duas mudam juntas a cada entrega.
+**Versão:** backend `0.1.1` (`apps-script/84_Versao.gs`) · frontend `0.1.1` (`assets/js/config/app.js`). As duas mudam juntas a cada entrega.
 
 **Estado:** Incremento 0 (fundação): logs em camadas e `log.cliente`, versão, instalação, atualização, verificação, testes, menu, pausas, página `/teste/` e diagnóstico das integrações. Ainda não há login nem telas de uso.
 

@@ -2,6 +2,9 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "cleanUrls": true,
   "trailingSlash": false,
+  "rewrites": [
+    { "source": "/:codigo([A-Za-z0-9][A-Za-z0-9_-]{1,63})", "destination": "/index.html" }
+  ],
   "headers": [
     {
       "source": "/(.*)",

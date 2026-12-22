@@ -4,7 +4,7 @@ Cada incremento acrescenta casos às suítes e atualiza a contagem esperada abai
 
 | Incremento | `testarTudo()` | Página `/teste/` |
 |---|---|---|
-| 0 · Fundação e diagnóstico | **✅ 60/60** | **✅ 18/18** |
+| 0 · Fundação e diagnóstico | **✅ 61/61** | **✅ 18/18** |
 
 ---
 
@@ -16,12 +16,12 @@ Cada incremento acrescenta casos às suítes e atualiza a contagem esperada abai
 |---|---|---|
 | 1 | Colar os 24 `.gs` e o `appsscript.json` (ver `CONFIGURACAO.md`, passo 2) | — |
 | 2 | Propriedade `AGENDAZAP_TOKEN` (e, se já tiver, `OMS_CLIENT_ID` e `OMS_CLIENT_SECRET`) | — |
-| 3 | Rodar `instalarSistema` | Termina com **✅ Configuração válida** e "versão 0.1.0" |
+| 3 | Rodar `instalarSistema` | Termina com **✅ Configuração válida** e "versão 0.1.1" |
 | 4 | Implantar o Web App e preencher `webapp.url` | — |
-| 5 | Menu **Absenteísmo → Atualizar sistema** | Testes **✅ 60/60** e última linha **✅ Sistema atualizado (versão 0.1.0)** |
-| 6 | Menu **Absenteísmo → Verificar sistema** | Nenhum ❌; **✅ Versão 0.1.0 no editor e na implantação publicada**. ⚠️ só para OMS (se ainda sem credenciais), modo teste ou pausas |
-| 7 | Abrir `https://{endereço da Vercel}/teste/` | **✅ 18/18** e "Frontend 0.1.0" no topo |
-| 8 | Abrir `https://{endereço da Vercel}/` | Página MediQuo "Gestão de atestados", sem login |
+| 5 | Menu **Absenteísmo → Atualizar sistema** | Testes **✅ 61/61** e última linha **✅ Sistema atualizado (versão 0.1.1)** |
+| 6 | Menu **Absenteísmo → Verificar sistema** | Nenhum ❌; **✅ Versão 0.1.1 no editor e na implantação publicada**. ⚠️ só para OMS (se ainda sem credenciais), modo teste ou pausas |
+| 7 | Abrir `https://{endereço da Vercel}/teste/` | **✅ 18/18** e "Frontend 0.1.1" no topo |
+| 8 | Abrir `https://{endereço da Vercel}/` e `https://{endereço da Vercel}/{código da aba Empresas}` | As duas abrem a página MediQuo "Gestão de atestados", sem login e sem erro 404. O login no tema da empresa chega no Incremento 1 |
 | 9 | Planilha **Absenteísmo · Logs {ano}**, aba **Eventos** | Linhas `Instalação` e `Menu: …` com o seu e-mail |
 | 10 | Menu **Pausar ou retomar lembretes** duas vezes | `pausa.lembretes` vai a `sim` e volta a `nao`; o Verificar mostra ⚠️ enquanto estiver `sim` |
 

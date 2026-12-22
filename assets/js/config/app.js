@@ -19,7 +19,7 @@
 /** @type {Readonly<AppConfig>} */
 // eslint-disable-next-line import/prefer-default-export -- padrão do projeto: exports nomeados.
 export const APP_CONFIG = Object.freeze({
-  versaoFrontend: '0.1.0',
+  versaoFrontend: '0.1.1',
   gasUrl: 'https://script.google.com/macros/s/AKfycbwte7Jhi3rgxdGZ4IrrObJmZJLLdv7xt3XFT6kTY5yaQAduOmwSk-_XJfggaYKkVErMIg/exec',
   timeoutMs: 25 * 1000,
   corpoMaxChars: 7 * 1024 * 1024,

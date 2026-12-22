@@ -84,12 +84,12 @@ const IDS_TESTE = Object.freeze({
   LOGS_TESTE: 'LOGS_TESTE_aaaaaaaaaaaaaaaa',
 });
 
-/** Códigos de endereço fictícios (16+ caracteres). */
+/** Códigos de endereço fictícios: são o caminho da URL (D28). */
 const CODIGOS_TESTE = Object.freeze({
-  A_COLAB: 'colabAAAAAAAAAAAAAAAA1',
-  A_RH: 'rhAAAAAAAAAAAAAAAAAAAA1',
-  B_COLAB: 'colabBBBBBBBBBBBBBBBB1',
-  INATIVA: 'colabCCCCCCCCCCCCCCCC1',
+  A_COLAB: 'portal-a',
+  A_RH: 'gestao-a',
+  B_COLAB: 'portal-b',
+  INATIVA: 'inativa',
 });
 
 /**
@@ -212,6 +212,16 @@ const testesConfig = () => {
       afirmarIgual(c.enderecos[CODIGOS_TESTE.B_COLAB].empresa, 'empresa-b', 'empresa');
       afirmarIgual(c.enderecos[CODIGOS_TESTE.INATIVA], undefined, 'inativa fora');
     }],
+    ['Endereço legível: minúsculas e sem barras; reservado ou fora do formato → ConfigError', () => {
+      const base = configBrutaTeste();
+      const empresa = (colab, rh) => ({ ...base, empresas: [['empresa-a', 'A', colab, rh, '', '', '', '', 'sim']] });
+      const c = validarConfig(empresa(' /Funcionarios/ ', 'GESTAO'));
+      afirmarIgual(c.enderecos.funcionarios.frente, 'colaborador', 'barras e maiúsculas');
+      afirmarIgual(c.enderecos.gestao.frente, 'rh', 'rh em minúsculas');
+      ['teste', 'assets', 'saude', 'admin'].forEach((r) => invalida(empresa(r, ''), `reservado ${r}`));
+      ['a', '-rh', 'rh dp', 'sáude', 'rh/dp'].forEach((r) => invalida(empresa('', r), `formato ${r}`));
+      invalida(empresa('gestao', 'GESTAO'), 'colaborador e RH iguais');
+    }],
     ['Valores inválidos → ConfigError (nunca padrão silencioso)', () => {
       [
         [C.testeAtivo, 'talvez'], [C.lembreteInicio, '9h'], [C.lembreteInicio, '12:00'], [C.lembretePorMinuto, '3'],
@@ -228,7 +238,7 @@ const testesConfig = () => {
     ['Chave repetida e empresas inválidas → ConfigError', () => {
       const base = configBrutaTeste();
       invalida({ ...base, parametros: [...base.parametros, [C.testeAtivo, 'nao']] }, 'repetida');
-      invalida({ ...base, empresas: [['empresa-a', 'A', 'curto', '', '', '', '', '', 'sim']] }, 'código curto');
+      invalida({ ...base, empresas: [['empresa-a', 'A', 'x', '', '', '', '', '', 'sim']] }, 'código de 1 caractere');
       invalida({ ...base, empresas: [...base.empresas, ['empresa-d', 'D', CODIGOS_TESTE.A_COLAB, '', '', '', '', '', 'sim']] }, 'código repetido');
       invalida({ ...base, empresas: [['Empresa A', 'A', '', '', '', '', '', '', 'sim']] }, 'ID com maiúscula e espaço');
       invalida({ ...base, empresas: [['empresa-a', 'A', '', '', '', '', '', '', 'talvez']] }, 'ativa');
@@ -386,8 +396,9 @@ const testesLogCliente = () => {
         { ...valido(), cid: 'x' }, { ...valido(), texto: 'M54.5' }, { ...valido(), codigo: '' }, { ...valido(), ms: -1 },
         { ...valido(), ms: 1.5 }, { ...valido(), frente: 'outra' }, { ...valido(), etapa: 'Leitura PDF' },
         { ...valido(), versaoFrontend: 'v1' }, { ...valido(), navegador: '<script>' }, { ...valido(), metodo: 'foto' },
-        { ...valido(), codigoEndereco: 'curto' },
+        { ...valido(), codigoEndereco: 'x' }, { ...valido(), codigoEndereco: 'rh dp' },
       ].forEach((dados, i) => afirmarLanca(() => validarLogCliente(dados), ehInvalida, `caso ${i}`));
+      afirmarIgual(validarLogCliente({ ...valido(), codigoEndereco: '/Portal-A/' }).codigoEndereco, 'portal-a', 'normaliza');
       afirmarIgual(validarLogCliente({ ...valido(), tipo: 'tempo', codigo: '' }).tipo, 'tempo', 'tempo sem código');
     }],
     ['Sem sessão: só código de endereço válido da mesma frente', () => {

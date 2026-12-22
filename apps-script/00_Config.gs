@@ -100,11 +100,25 @@ const CACHE_CONFIG = Object.freeze({ CHAVE: 'cfg', TTL_S: 21600 });
 const PADROES_CONFIG = Object.freeze({
   ID_DRIVE: /^[A-Za-z0-9_-]{20,100}$/,
   ID_EMPRESA: /^[a-z0-9-]{2,30}$/,
-  CODIGO_ENDERECO: /^[A-Za-z0-9_-]{16,64}$/,
+  CODIGO_ENDERECO: /^[a-z0-9][a-z0-9_-]{1,63}$/,
   WEBAPP_URL: /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]{20,200}\/exec$/,
   HORA: /^([01]\d|2[0-3]):([0-5]\d)$/,
   ANO: /^20\d{2}$/,
 });
+
+/**
+ * Caminhos que já existem no site e não podem virar código de endereço (D28).
+ * @readonly
+ */
+const ENDERECOS_RESERVADOS = Object.freeze(['assets', 'teste', 'saude', 'admin', 'api', 'index']);
+
+/**
+ * Normaliza o código de endereço: sem espaços nas pontas, minúsculas e sem barras nas pontas.
+ * O código é o caminho da URL (`/{código}`), por isso `/RH/` vira `rh` (D28).
+ * @param {unknown} valor
+ * @returns {string}
+ */
+const normalizarCodigoEndereco = (valor) => normalizarEspacos(valor).toLowerCase().replace(/^\/+|\/+$/g, '');
 
 /**
  * @typedef {Object} HoraMinuto
@@ -277,7 +291,8 @@ const mapearParametros = (linhas) => linhas.reduce((mapa, linha) => {
 
 /**
  * Códigos de endereço das empresas ativas (colunas C e D da aba Empresas).
- * Código vazio é permitido (empresa ainda sem endereço). Código fora do formato ou repetido é erro.
+ * O código é o caminho da URL (`/{código}`, D28), gravado em minúsculas.
+ * Código vazio é permitido (empresa ainda sem endereço). Código fora do formato, reservado ou repetido é erro.
  * @param {Array<Array<string>>} linhas
  * @returns {Record<string, EnderecoEmpresa>}
  * @throws {ConfigError}
@@ -297,10 +312,13 @@ const lerEnderecosConfig = (linhas) => {
     /** @type {Array<[number, FrenteEndereco]>} */
     const colunas = [[2, 'colaborador'], [3, 'rh']];
     colunas.forEach(([coluna, frente]) => {
-      const codigo = normalizarEspacos(linha[coluna]);
+      const codigo = normalizarCodigoEndereco(linha[coluna]);
       if (codigo === '') return;
       if (!PADROES_CONFIG.CODIGO_ENDERECO.test(codigo)) {
-        throw new ConfigError(`${rotulo}: código de ${frente} precisa de 16 a 64 letras, números, - ou _`);
+        throw new ConfigError(`${rotulo}: código de ${frente} precisa de 2 a 64 letras sem acento, números, - ou _, começando por letra ou número`);
+      }
+      if (ENDERECOS_RESERVADOS.includes(codigo)) {
+        throw new ConfigError(`${rotulo}: código de ${frente} "${codigo}" é um endereço reservado do site`);
       }
       if (Object.prototype.hasOwnProperty.call(enderecos, codigo)) {
         throw new ConfigError(`${rotulo}: código de ${frente} repetido`);

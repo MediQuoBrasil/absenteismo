@@ -64,8 +64,23 @@ São **24 arquivos `.gs`**. Se faltar algum, o `verificarSistema` aponta qual.
 
 As linhas com os nomes das empresas e os códigos de endereço **não vão para o GitHub**: são coladas direto na planilha.
 
-- **Empresas:** ID (minúsculas, sem espaço, ex.: `empresa-a`), nome, código do colaborador e código do RH (16 a 64 letras, números, `-` ou `_`, diferentes entre si; quem tem o código vê a marca da empresa), aparência (`mediquo` até a empresa escolher), tema, serviço e atendente da consulta no AgendaZap, ativa (`sim`/`nao`).
-- **Alertas:** uma linha por empresa para o lembrete: tipo `LEMBRETE`, empresa, tipo de destinatário `COLABORADOR`, serviço e atendente do lembrete no AgendaZap, horário `09:00`, ativo `sim`.
+- **Empresas:** ID (minúsculas, sem espaço, ex.: `empresa-a`), nome, código do colaborador, código do RH, aparência (`mediquo` até a empresa escolher), tema, **ID do serviço** e **ID do atendente** da consulta no AgendaZap, ativa (`sim`/`nao`).
+- **Alertas:** uma linha por empresa para o lembrete: tipo `LEMBRETE`, empresa, tipo de destinatário `COLABORADOR`, **ID do serviço** e **ID do atendente** do lembrete no AgendaZap, horário `09:00`, ativo `sim`.
+
+**Serviço e atendente vão pelo ID numérico** do AgendaZap (`id_servico`, `id_atendente`), nunca pelo nome. Célula com nome é ignorada. O `diagnosticarIntegracoes` mostra o nome ao lado de cada ID para conferir.
+
+**Código do colaborador e código do RH = endereço da página.** O que estiver na célula é o caminho da URL:
+
+| Na célula | Endereço |
+|---|---|
+| `colaborador` | `https://{endereço da Vercel}/colaborador` |
+| `rh` | `https://{endereço da Vercel}/rh` |
+
+- De 2 a 64 caracteres: letras sem acento, números, `-` ou `_`, começando por letra ou número. Maiúsculas viram minúsculas e barras nas pontas são ignoradas (`/RH/` vale como `rh`).
+- Cada código só pode existir uma vez em toda a aba, somando as duas colunas e todas as empresas.
+- Não use `assets`, `teste`, `saude`, `admin`, `api` nem `index`: são endereços do próprio site.
+- Barra no fim é aceita no navegador: `/rh/` abre o mesmo que `/rh`.
+- Até o Incremento 1, o endereço abre a página neutra MediQuo; depois abre o login no tema da empresa.
 
 Depois: menu **Absenteísmo → Recarregar configuração**.
 
@@ -117,3 +132,4 @@ Registrados aqui para que fiquem visíveis a quem opera o sistema.
 - **Desempenho acima de tudo (D3):** a sessão não reconfere o cadastro a cada chamada; sair, inativar, mudar papel ou empresa e "Encerrar sessões" revogam na hora.
 - **Cache com dado de saúde (D5):** as listas do painel ficam no cache do servidor (comprimidas, por até 6 h, por empresa), sempre atrás da checagem de papel e empresa.
 - **CPF em texto claro nos logs:** como no Portal de NF. A planilha de logs é compartilhada só com o admin.
+- **Endereços legíveis (D28):** decidido em 22/12/2026. Os códigos de endereço são palavras (`/colaborador`, `/rh`), não sequências aleatórias. Quem digitar um endereço comum vê a logo e as cores da empresa dona dele, e pode concluir que ela é cliente. O login continua exigindo CPF e nascimento de alguém daquela empresa, e nenhum dado aparece antes do login. Para voltar ao endereço difícil de adivinhar, basta trocar a célula por uma sequência aleatória de 16 ou mais caracteres.

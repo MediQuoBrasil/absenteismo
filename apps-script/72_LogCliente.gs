@@ -58,7 +58,7 @@ const validarLogCliente = (dados) => {
   const texto = (campo) => (typeof dados[campo] === 'string' ? dados[campo] : '');
   const registro = {
     frente: texto('frente'),
-    codigoEndereco: texto('codigoEndereco'),
+    codigoEndereco: normalizarCodigoEndereco(texto('codigoEndereco')),
     tipo: texto('tipo'),
     etapa: texto('etapa'),
     codigo: texto('codigo'),

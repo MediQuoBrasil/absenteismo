@@ -22,7 +22,7 @@ export const LOG_CLIENTE = Object.freeze({
   PADRAO_CODIGO: /^[A-Z][A-Z0-9_]{1,40}$/,
   PADRAO_AMBIENTE: /^[A-Za-z0-9 ._()/-]{0,60}$/,
   PADRAO_VERSAO: /^\d{1,3}\.\d{1,3}\.\d{1,3}$/,
-  PADRAO_ENDERECO: /^[A-Za-z0-9_-]{16,64}$/,
+  PADRAO_ENDERECO: /^[a-z0-9][a-z0-9_-]{1,63}$/,
   MS_MAX: 600000,
   ENVIOS_MAX: 20,
 });
@@ -79,7 +79,7 @@ export const montarRegistroCliente = (entrada) => {
   const L = LOG_CLIENTE;
   const registro = {
     frente: String(entrada.frente ?? ''),
-    codigoEndereco: String(entrada.codigoEndereco ?? ''),
+    codigoEndereco: String(entrada.codigoEndereco ?? '').trim().toLowerCase().replace(/^\/+|\/+$/g, ''),
     tipo: String(entrada.tipo ?? ''),
     etapa: String(entrada.etapa ?? ''),
     codigo: String(entrada.codigo ?? ''),
