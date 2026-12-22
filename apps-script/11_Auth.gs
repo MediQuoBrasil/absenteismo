@@ -72,7 +72,8 @@ const FRENTE_DO_PAPEL = Object.freeze({
  * @property {number|null} expiraEm
  * @property {string} [aparencia]   RH.
  * @property {boolean} [temaEmpresa] RH: o tema da empresa está configurado.
- * @property {Array<Record<string, unknown>>} [empresas] Admin.
+ * @property {Array<{nome: string, ativa: boolean}>} [unidades] RH: unidades da empresa (cadastro e filtros).
+ * @property {Array<Record<string, unknown>>} [empresas] Admin (cada uma com as unidades).
  */
 
 /* ───────────────────────── Regras (puras) ───────────────────────── */
@@ -173,7 +174,12 @@ const estadoDaSessao = (config, sessao) => {
   };
   if (sessao.papel === PAPEIS.RH) {
     const empresa = config.empresas[sessao.empresa];
-    return { ...base, aparencia: empresa ? empresa.aparencia : 'mediquo', temaEmpresa: temaDaEmpresaValido(config, sessao.empresa) };
+    return {
+      ...base,
+      aparencia: empresa ? empresa.aparencia : 'mediquo',
+      temaEmpresa: temaDaEmpresaValido(config, sessao.empresa),
+      unidades: unidadesParaTela(config, sessao.empresa),
+    };
   }
   if (sessao.papel === PAPEIS.ADMIN) return { ...base, empresas: empresasParaAdmin(config) };
   return base;

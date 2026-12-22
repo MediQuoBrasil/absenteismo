@@ -181,12 +181,26 @@ const gravarCodigoDoAcesso = (acesso, hmac) => comLockDoScript('acessos.codigo',
 /* ───────────────────────── Ações do admin ───────────────────────── */
 
 /**
- * Empresas para os seletores do admin.
+ * Unidades de uma empresa como a tela usa (nome e se está ativa).
  * @param {ConfigSistema} config
- * @returns {Array<{id: string, nome: string, ativa: boolean, aparencia: string, temaEmpresa: boolean}>}
+ * @param {string} empresaId
+ * @returns {Array<{nome: string, ativa: boolean}>}
+ */
+const unidadesParaTela = (config, empresaId) => unidadesDaEmpresa(config, empresaId).map((u) => ({ nome: u.nome, ativa: u.ativa }));
+
+/**
+ * Empresas para os seletores do admin, com as unidades (Incremento 2: cadastro).
+ * @param {ConfigSistema} config
+ * @returns {Array<{id: string, nome: string, ativa: boolean, aparencia: string, temaEmpresa: boolean,
+ *   unidades: Array<{nome: string, ativa: boolean}>}>}
  */
 const empresasParaAdmin = (config) => Object.values(config.empresas).map((e) => ({
-  id: e.id, nome: e.nome, ativa: e.ativa, aparencia: e.aparencia, temaEmpresa: temaDaEmpresaValido(config, e.id),
+  id: e.id,
+  nome: e.nome,
+  ativa: e.ativa,
+  aparencia: e.aparencia,
+  temaEmpresa: temaDaEmpresaValido(config, e.id),
+  unidades: unidadesParaTela(config, e.id),
 }));
 
 /**

@@ -5,14 +5,15 @@
  * configuração do código, não da URL; código desconhecido abre o login do colaborador no tema
  * MediQuo, sem dizer que o endereço está errado, e nenhum login funciona nele.
  *
- * Incremento 1: login, tema da empresa, "Sair" e, no RH, a aparência. Envio, agenda e painéis
- * chegam nos incrementos seguintes.
+ * Incremento 1: login, tema da empresa, "Sair" e, no RH, a aparência. Incremento 2: no RH, as abas
+ * Colaboradores e Cadastro (planilha e manual). Envio, agenda e painéis chegam nos incrementos seguintes.
  */
 
 import codigoDoCaminho from '../api/endereco.js';
 import { criarTemaStore, aplicarTema } from '../tema/tema.js';
 import iniciarFrente from '../comum/frente.js';
 import montarEscolhaAparencia from '../gestao/aparencia-view.js';
+import ligarGestaoCadastro from '../cadastro/gestao-cadastro.js';
 import ligarAbas from '../ui/abas.js';
 import { porId } from '../ui/dom.js';
 
@@ -32,13 +33,26 @@ const abrirColaborador = (estado) => {
 };
 
 /**
- * Tela do RH: nome e aparência.
+ * Abas do RH e o cadastro, ligados uma vez (o contexto da página é o mesmo a cada login).
+ * @type {{abas: import('../ui/abas.js').Abas|null, cadastro: import('../cadastro/gestao-cadastro.js').GestaoCadastro|null}}
+ */
+const rh = { abas: null, cadastro: null };
+
+/**
+ * Tela do RH: nome, colaboradores e cadastro, e aparência.
  * @param {Record<string, any>} estado
  * @param {import('../comum/frente.js').ContextoFrente} contexto
  * @returns {void}
  */
 const abrirRh = (estado, contexto) => {
   porId('rhTitulo').textContent = `Gestão de atestados · RH · ${estado.nome}`;
+  if (rh.cadastro === null && rh.abas !== null) {
+    rh.cadastro = ligarGestaoCadastro({
+      contexto, ehAdmin: false, abas: rh.abas, abaColaboradores: 'rh-colaboradores', abaCadastro: 'rh-cadastro',
+    });
+    rh.abas.aoTrocar(rh.cadastro.aoMostrarAba);
+  }
+  if (rh.cadastro) rh.cadastro.abrir(estado);
   montarEscolhaAparencia({
     destino: porId('rhAparencia'),
     grupo: 'aparencia-rh',
@@ -73,7 +87,7 @@ const iniciar = () => {
   const temas = criarTemaStore(codigo);
   const lembrado = temas.ler();
   aplicarTema(lembrado ? lembrado.tema : null);
-  ligarAbas(porId('telaRh').querySelector('[role=tablist]'));
+  rh.abas = ligarAbas(porId('telaRh').querySelector('[role=tablist]'));
   iniciarFrente({
     endereco: codigo,
     frentePedida: '',

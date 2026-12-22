@@ -29,8 +29,9 @@ const ESPERA_CARREGANDO_MS = 400;
  * @typedef {Object} ContextoFrente
  * @property {string} frente
  * @property {() => string} temaVersao  Versão do tema que a página tem (para pedir só o que mudou).
- * @property {(acao: string, dados?: Record<string, unknown>) => Promise<RespostaApi|null>} chamar
+ * @property {(acao: string, dados?: Record<string, unknown>, extra?: {timeoutMs?: number}) => Promise<RespostaApi|null>} chamar
  *   Com token e endereço. `null` quando a sessão terminou (a página já foi para o login).
+ *   `extra.timeoutMs`: tempo maior para uma ação lenta (gravação de planilha).
  * @property {(dados: Record<string, unknown>) => void} aplicarTemaDaResposta
  * @property {(erro: unknown, etapa: string) => string} mensagemDaFalha
  * @property {(resposta: RespostaApi) => string} mensagemDaResposta
@@ -102,9 +103,9 @@ const iniciarFrente = (opcoes) => {
   const contexto = {
     get frente() { return estado.frente; },
     temaVersao: () => estado.temaVersao,
-    chamar: async (acao, dados = {}) => {
+    chamar: async (acao, dados = {}, extra = {}) => {
       const resposta = await chamarApi(acao, dados, {
-        sessao: sessao.ler(), endereco: opcoes.endereco,
+        sessao: sessao.ler(), endereco: opcoes.endereco, timeoutMs: extra.timeoutMs,
       });
       if (!resposta.ok && resposta.codigo === 'SESSAO_INVALIDA') {
         encerrarLocal(mensagemDaResposta(resposta));

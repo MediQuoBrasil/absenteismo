@@ -18,6 +18,8 @@
   <symbol id="i-ok" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
   <symbol id="i-relogio" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
   <symbol id="i-cadeado" viewBox="0 0 24 24"><path d="M6 11h12v10H6zM8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+  <symbol id="i-envio" viewBox="0 0 24 24"><path d="M12 16V4m0 0L7 9m5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></symbol>
+  <symbol id="i-baixar" viewBox="0 0 24 24"><path d="M12 4v12m0 0-5-5m5 5 5-5M4 20h16"/></symbol>
 </svg>
 <div class="faixa-teste" id="faixaTeste" hidden>Modo teste</div>
 
@@ -81,12 +83,74 @@
   <main class="pagina pagina-larga">
     <div class="abas" role="tablist" aria-label="Seções do RH">
       <button class="aba" role="tab" type="button" aria-selected="true" aria-controls="rh-painel">Painel</button>
+      <button class="aba" role="tab" type="button" aria-selected="false" aria-controls="rh-colaboradores" tabindex="-1">Colaboradores</button>
+      <button class="aba" role="tab" type="button" aria-selected="false" aria-controls="rh-cadastro" tabindex="-1">Cadastro</button>
       <button class="aba" role="tab" type="button" aria-selected="false" aria-controls="rh-aparencia" tabindex="-1">Aparência</button>
     </div>
     <div class="painel-aba" id="rh-painel" role="tabpanel">
       <section class="cartao">
         <h2>Painel</h2>
-        <p class="apoio">Casos, colaboradores, cadastro e indicadores chegam nas próximas etapas.</p>
+        <p class="apoio">Casos e indicadores chegam nas próximas etapas. Já dá para cadastrar os colaboradores, nas abas Colaboradores e Cadastro.</p>
+      </section>
+    </div>
+
+    <!-- 6.2 e 6.4: colaboradores (Incremento 2: cadastro; atestados e parecer chegam com o painel) -->
+    <div class="painel-aba" id="rh-colaboradores" role="tabpanel" hidden>
+      <section class="cartao">
+        <div class="linha"><h2>Colaboradores</h2><span class="acoes"><button class="botao" id="btnIncluirColaborador" type="button">Incluir colaborador</button></span></div>
+        <div class="filtros">
+          <div class="campo"><label for="colabBusca">Buscar</label><input id="colabBusca" type="search" autocomplete="off" placeholder="Nome ou CPF"></div>
+          <div class="campo"><label for="colabUnidade">Unidade</label><select id="colabUnidade"><option value="">Todas</option></select></div>
+          <div class="campo"><label for="colabCadastro">Cadastro</label><select id="colabCadastro"><option value="ativos">Ativos</option><option value="inativos">Inativos</option><option value="todos">Todos</option></select></div>
+        </div>
+        <p class="subtitulo" id="colabContagem" role="status"></p>
+        <div id="colabStatus"></div>
+        <div class="rolagem"><table>
+          <thead><tr><th>Nome</th><th>CPF</th><th>Unidade</th><th>Telefone</th><th>Cadastro</th><th><span class="sr">Ações</span></th></tr></thead>
+          <tbody id="tabelaColaboradores"></tbody>
+        </table></div>
+        <p class="subtitulo">Inativar encerra o acesso e os lembretes da pessoa. Não é possível com atestado em andamento (falta agendar ou consulta marcada).</p>
+      </section>
+    </div>
+
+    <!-- 6.2: cadastro por planilha, com conferência antes de gravar, e manual -->
+    <div class="painel-aba" id="rh-cadastro" role="tabpanel" hidden>
+      <section class="cartao">
+        <div class="linha"><h2>Importar planilha</h2><button class="botao botao-2" id="btnModelo" type="button"><svg class="ic" aria-hidden="true"><use href="#i-baixar"/></svg>Baixar modelo</button></div>
+        <label class="envio"><input class="sr" id="arquivoPlanilha" type="file" accept=".xlsx,.csv"><svg class="ic" aria-hidden="true"><use href="#i-envio"/></svg><strong>Escolher a planilha</strong><span class="apoio">.xlsx ou .csv · Nome completo, CPF, Data de nascimento, Telefone, Unidade</span></label>
+        <p class="subtitulo">As colunas são lidas pelo nome do cabeçalho: coluna vazia, extra ou fora de ordem não atrapalha. Reenviar atualiza, nunca duplica nem apaga. Telefone: celular com WhatsApp, DDD + número (ex.: 34997758727).</p>
+        <div id="planilhaStatus"></div>
+      </section>
+      <section class="cartao" id="conferencia" hidden>
+        <div><h2>Conferência antes de gravar</h2><p class="subtitulo" id="conferenciaArquivo"></p></div>
+        <div class="indicadores">
+          <div class="indicador indicador-plano"><span class="apoio">Novos</span><b id="confNovos">0</b></div>
+          <div class="indicador indicador-plano"><span class="apoio">Alterados</span><b id="confAlterados">0</b></div>
+          <div class="indicador indicador-plano"><span class="apoio">Reativados</span><b id="confReativados">0</b></div>
+          <div class="indicador indicador-plano"><span class="apoio">Sem mudança</span><b id="confSemMudanca">0</b></div>
+          <div class="indicador indicador-plano"><span class="apoio">Com erro</span><b id="confErros">0</b></div>
+        </div>
+        <div class="rolagem"><table>
+          <thead><tr><th class="num">Linha</th><th>Nome</th><th>Resultado</th></tr></thead>
+          <tbody id="tabelaConferencia"></tbody>
+        </table></div>
+        <p class="subtitulo">Linhas com erro não impedem as válidas. Quem não está na planilha continua como está: inativar é na aba Colaboradores.</p>
+        <div id="conferenciaStatus"></div>
+        <div class="acoes"><button class="botao" id="btnGravar" type="button">Gravar</button><button class="botao botao-texto" id="btnCancelarConferencia" type="button">Cancelar</button></div>
+      </section>
+      <section class="cartao">
+        <h2 id="formTitulo">Incluir colaborador</h2>
+        <form class="pilha" id="formColaborador" novalidate>
+          <div class="formulario">
+            <div class="campo"><label for="mNome">Nome completo</label><input id="mNome" autocomplete="off" aria-describedby="mNomeErro"><small id="mNomeErro" data-erro hidden></small></div>
+            <div class="campo"><label for="mCpf">CPF</label><input id="mCpf" autocomplete="off" inputmode="numeric" placeholder="000.000.000-00" maxlength="14" aria-describedby="mCpfErro"><small id="mCpfErro" data-erro hidden></small></div>
+            <div class="campo"><label for="mNasc">Data de nascimento</label><input id="mNasc" autocomplete="off" inputmode="numeric" placeholder="dd/mm/aaaa" maxlength="10" aria-describedby="mNascErro"><small id="mNascErro" data-erro hidden></small></div>
+            <div class="campo"><label for="mTel">Celular com DDD (WhatsApp)</label><input id="mTel" autocomplete="off" inputmode="numeric" placeholder="(34) 99775-8727" maxlength="15" aria-describedby="mTelErro"><small id="mTelErro" data-erro hidden></small></div>
+            <div class="campo"><label for="mUnidade">Unidade</label><select id="mUnidade" aria-describedby="mUnidadeErro"><option value="">Escolha</option></select><small id="mUnidadeErro" data-erro hidden></small></div>
+          </div>
+          <div id="formStatus"></div>
+          <div class="acoes"><button class="botao" id="btnSalvarColaborador" type="submit">Salvar</button><button class="botao botao-texto" id="btnCancelarForm" type="button">Cancelar</button></div>
+        </form>
       </section>
     </div>
     <div class="painel-aba" id="rh-aparencia" role="tabpanel" hidden>

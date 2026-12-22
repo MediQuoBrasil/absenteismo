@@ -5,10 +5,10 @@
  * (produção e teste, D21), planilha de logs por ano (D18), códigos de endereço lidos de `Empresas`.
  *
  * Fonte: a planilha de configuração que hospeda este script. Validadas: `Parametros`, `Empresas`
- * (códigos de endereço, nome, aparência e tema), `Temas` e `Acessos` (Incremento 1); as demais abas
- * ganham validação nos incrementos que as usam. Erro em Parametros ou nos códigos de endereço para
- * a operação (ConfigError). Tema ou acesso inválido não para: a linha fica de fora (ou vale
- * MediQuo) e vira aviso em `config.avisos`, mostrado na verificação e na tela do admin.
+ * (códigos de endereço, nome, aparência e tema), `Temas` e `Acessos` (Incremento 1) e `Unidades`
+ * (Incremento 2); as demais abas ganham validação nos incrementos que as usam. Erro em Parametros ou nos códigos de endereço para
+ * a operação (ConfigError). Tema, acesso ou unidade inválidos não param: a linha fica de fora (ou
+ * vale MediQuo) e vira aviso em `config.avisos`, mostrado na verificação e na tela do admin.
  *
  * Cache `cfg` (escopo Script, TTL 6 h). Invalidação: instalar, "Recarregar configuração", gatilho
  * onChange da planilha e toda mudança feita pelo admin. `null` no get é caminho esperado: lê a
@@ -153,6 +153,7 @@ const normalizarCodigoEndereco = (valor) => normalizarEspacos(valor).toLowerCase
  * @property {Record<string, EmpresaConfig>} empresas    ID → empresa (ativas e inativas).
  * @property {Record<string, TemaConfig>} temas          ID → tema.
  * @property {AcessoConfig[]} acessos                    Linhas válidas da aba Acessos.
+ * @property {Record<string, UnidadeConfig[]>} unidades  ID da empresa → unidades válidas.
  * @property {string[]} avisos                           Linhas ignoradas ou que valem MediQuo, sem dado pessoal.
  */
 
@@ -163,6 +164,7 @@ const normalizarCodigoEndereco = (valor) => normalizarEspacos(valor).toLowerCase
  * @property {Array<Array<string>>} empresas    Linhas da aba Empresas (9 colunas).
  * @property {Array<Array<string>>} [temas]     Linhas da aba Temas (4 colunas).
  * @property {Array<Array<string>>} [acessos]   Linhas da aba Acessos (9 colunas).
+ * @property {Array<Array<string>>} [unidades]  Linhas da aba Unidades (4 colunas).
  */
 
 /* ───────────────────────── Leitores de valor (puros) ───────────────────────── */
@@ -360,6 +362,7 @@ const validarConfig = (bruta) => {
   const { temas, avisos: avisosTemas } = lerTemasConfig(bruta.temas || []);
   const { empresas, avisos: avisosEmpresas } = lerEmpresasConfig(bruta.empresas, temas);
   const { acessos, avisos: avisosAcessos } = lerAcessosConfig(bruta.acessos || [], empresas);
+  const { unidades, avisos: avisosUnidades } = lerUnidadesConfig(bruta.unidades || [], empresas);
   return {
     planilhas: {
       estadoId: lerIdDriveConfig(p, C.estadoId),
@@ -384,7 +387,8 @@ const validarConfig = (bruta) => {
     empresas,
     temas,
     acessos,
-    avisos: [...avisosTemas, ...avisosEmpresas, ...avisosAcessos],
+    unidades,
+    avisos: [...avisosTemas, ...avisosEmpresas, ...avisosAcessos, ...avisosUnidades],
   };
 };
 
@@ -445,6 +449,7 @@ const lerConfigDasPlanilhas = () => {
     empresas: lerCorpoAbaConfig(ss, ABAS_CONFIG.EMPRESAS),
     temas: lerCorpoAbaConfig(ss, ABAS_CONFIG.TEMAS),
     acessos: lerCorpoAbaConfig(ss, ABAS_CONFIG.ACESSOS),
+    unidades: lerCorpoAbaConfig(ss, ABAS_CONFIG.UNIDADES),
   });
   const ids = idsDoModo(config);
   abrirPlanilhaConfigurada(ids.estadoId, 'planilha de Estado do modo atual');

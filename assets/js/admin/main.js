@@ -3,11 +3,13 @@
  *
  * Incremento 1: login com código de acesso, prazo de 12 h, "Sair", CPFs bloqueados e desbloqueio,
  * acessos e códigos, encerrar sessões, aparência por empresa e a aba "Sistema" (versões e teste de
- * falha). Painel, casos, cadastro e linha de base chegam nos incrementos seguintes.
+ * falha). Incremento 2: colaboradores e cadastro (planilha e manual), com seletor de empresa.
+ * Painel, casos e linha de base chegam nos incrementos seguintes.
  */
 
 import iniciarFrente from '../comum/frente.js';
 import montarEscolhaAparencia from '../gestao/aparencia-view.js';
+import ligarGestaoCadastro from '../cadastro/gestao-cadastro.js';
 import ligarAbas from '../ui/abas.js';
 import { criar, porId } from '../ui/dom.js';
 import ligarBloqueados from './bloqueados-view.js';
@@ -52,7 +54,8 @@ const abas = ligarAbas(porId('telaAdmin').querySelector('[role=tablist]'));
 /**
  * Views ligadas uma vez (o contexto da página é o mesmo a cada login).
  * @type {{bloqueados: {carregar: () => Promise<void>}, acessos: {carregar: () => Promise<void>},
- *   sessoes: {empresas: (lista: Array<{id: string, nome: string}>) => void}, sistema: {carregar: () => Promise<void>}}|null}
+ *   sessoes: {empresas: (lista: Array<{id: string, nome: string}>) => void}, sistema: {carregar: () => Promise<void>},
+ *   cadastro: import('../cadastro/gestao-cadastro.js').GestaoCadastro}|null}
  */
 let views = null;
 
@@ -73,13 +76,20 @@ iniciarFrente({
         acessos: ligarAcessos(contexto),
         sessoes: ligarSessoes(contexto),
         sistema: ligarSistema(contexto),
+        cadastro: ligarGestaoCadastro({
+          contexto, ehAdmin: true, abas, abaColaboradores: 'admin-colaboradores', abaCadastro: 'admin-cadastro',
+        }),
       };
-      const { sistema } = views;
-      abas.aoTrocar((id) => { if (id === 'admin-sistema') sistema.carregar(); });
+      const { sistema, cadastro } = views;
+      abas.aoTrocar((id) => {
+        if (id === 'admin-sistema') sistema.carregar();
+        cadastro.aoMostrarAba(id);
+      });
     }
     porId('adminNome').textContent = `Administração · ${estado.nome}`;
     const empresas = Array.isArray(estado.empresas) ? estado.empresas : [];
     views.sessoes.empresas(empresas);
+    views.cadastro.abrir(estado);
     montarAparencias(contexto, empresas);
     abas.mostrar('admin-acessos');
     views.bloqueados.carregar();

@@ -2,7 +2,8 @@
  * @file Erros de domínio (Apps Script).
  *
  * Origem: nf-mediquo/apps-script/04_Erros.gs. Mudou: classe `ErroApp` e só os códigos deste
- * produto (Incremento 0, mais login, bloqueio e registro inexistente a partir do Incremento 1).
+ * produto (Incremento 0, mais login, bloqueio e registro inexistente a partir do Incremento 1, e
+ * dados do cadastro e inativação recusada a partir do Incremento 2).
  *
  * As classes ficam todas neste arquivo porque `extends` exige a classe-base já avaliada no
  * carregamento, e o Apps Script avalia os arquivos em ordem.
@@ -26,6 +27,8 @@ const CODIGOS_ERRO = Object.freeze({
   LOCK_INDISPONIVEL: 'LOCK_INDISPONIVEL',
   LIMITE_REGISTROS: 'LIMITE_REGISTROS',
   ESCOPO_INVALIDO: 'ESCOPO_INVALIDO',
+  DADOS_INVALIDOS: 'DADOS_INVALIDOS',
+  INATIVACAO_RECUSADA: 'INATIVACAO_RECUSADA',
   ERRO_INTERNO: 'ERRO_INTERNO',
 });
 
@@ -42,6 +45,8 @@ const MENSAGENS_USUARIO = Object.freeze({
   [CODIGOS_ERRO.LOCK_INDISPONIVEL]: 'Sistema ocupado. Tente novamente em instantes.',
   [CODIGOS_ERRO.LIMITE_REGISTROS]: 'Muitas tentativas seguidas. Aguarde alguns minutos.',
   [CODIGOS_ERRO.ESCOPO_INVALIDO]: 'Falha inesperada. Tente novamente.',
+  [CODIGOS_ERRO.DADOS_INVALIDOS]: 'Confira os campos destacados.',
+  [CODIGOS_ERRO.INATIVACAO_RECUSADA]: 'Não é possível inativar: há um atestado em andamento (falta agendar ou consulta marcada). Conclua o trâmite antes; se for indispensável, peça à MediQuo para encerrar o caso.',
   [CODIGOS_ERRO.ERRO_INTERNO]: 'Falha inesperada. Tente novamente.',
 });
 

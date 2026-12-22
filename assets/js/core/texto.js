@@ -1,5 +1,6 @@
 /**
- * @file CPF e datas digitados pelas pessoas: máscara, conferência e conversão (sem regra de negócio).
+ * @file CPF, datas e telefone digitados pelas pessoas: máscara, conferência e conversão (sem regra de
+ * negócio). Incremento 2: máscara do celular e data ISO para a tela.
  *
  * As mesmas regras do servidor (05_Texto.gs): CPF com dígitos verificadores, data do calendário
  * entre 1900 e 2100. O navegador confere antes de enviar só para dar a mensagem certa na hora;
@@ -64,4 +65,26 @@ export const dataBrParaIso = (texto) => {
   if (ano < 1900 || ano > 2100 || mes < 1 || mes > 12 || dia < 1) return '';
   if (dia > new Date(Date.UTC(ano, mes, 0)).getUTCDate()) return '';
   return `${achado[3]}-${achado[2]}-${achado[1]}`;
+};
+
+/**
+ * Máscara progressiva do celular com DDD: `(34) 99775-8727`.
+ * @param {string} texto
+ * @returns {string}
+ */
+export const formatarTelefone = (texto) => {
+  const d = somenteDigitos(texto).slice(0, 11);
+  if (d.length <= 2) return d.length === 0 ? '' : `(${d}`;
+  if (d.length <= 7) return `(${d.slice(0, 2)}) ${d.slice(2)}`;
+  return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`;
+};
+
+/**
+ * `aaaa-mm-dd` → `dd/mm/aaaa` (texto fora do formato volta como veio).
+ * @param {string} iso
+ * @returns {string}
+ */
+export const dataIsoParaBr = (iso) => {
+  const achado = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso ?? ''));
+  return achado ? `${achado[3]}/${achado[2]}/${achado[1]}` : String(iso ?? '');
 };

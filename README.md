@@ -2,9 +2,9 @@
 
 Webapp de gestão de absenteísmo: o colaborador envia o atestado e agenda uma consulta de acompanhamento com a médica do trabalho; a médica emite um parecer; o RH/DP acompanha. Backend em Google Apps Script (planilhas e Drive), frontend estático na Vercel.
 
-**Versão:** backend `0.2.0` (`apps-script/84_Versao.gs`) · frontend `0.2.0` (`assets/js/config/app.js`). As duas mudam juntas a cada entrega.
+**Versão:** backend `0.3.0` (`apps-script/84_Versao.gs`) · frontend `0.3.0` (`assets/js/config/app.js`). As duas mudam juntas a cada entrega.
 
-**Estado:** Incremento 1: configuração (empresas, temas, acessos), login das quatro frentes (colaborador e RH no endereço da empresa, médica em `/saude/`, admin em `/admin/`), código de acesso, bloqueio por escopo e desbloqueio, sessões por papel, aparência da empresa e encerramento de sessões. Sobre a fundação do Incremento 0 (logs em camadas, `log.cliente`, versão, instalação, verificação, testes, menu, pausas, `/teste/` e diagnóstico das integrações). Envio, agenda e painéis chegam nos próximos incrementos.
+**Estado:** Incremento 2: cadastro de colaboradores por planilha (.xlsx ou .csv, com conferência antes de gravar) e manual, lista de colaboradores com editar e inativar, unidades por empresa e avisos de cadastro (gravados na aba Avisos). Incremento 1: configuração (empresas, temas, acessos), login das quatro frentes (colaborador e RH no endereço da empresa, médica em `/saude/`, admin em `/admin/`), código de acesso, bloqueio por escopo e desbloqueio, sessões por papel, aparência da empresa e encerramento de sessões. Sobre a fundação do Incremento 0 (logs em camadas, `log.cliente`, versão, instalação, verificação, testes, menu, pausas, `/teste/` e diagnóstico das integrações). Envio, agenda e painéis chegam nos próximos incrementos.
 
 - Como configurar: [`CONFIGURACAO.md`](CONFIGURACAO.md)
 - Como testar: [`TESTE.md`](TESTE.md)
@@ -22,7 +22,7 @@ vercel.json             CSP, noindex, cabeçalhos de segurança e o rewrite de /
 assets/css/style.css    Componentes e tema MediQuo (os temas das empresas vêm da API)
 assets/img/             Só a logo MediQuo
 assets/js/config/       Configuração pública (URL do Web App, versão). Sem segredos
-assets/js/core/         Genéricos: logger, erros, retry, ID de correlação, CPF e datas
+assets/js/core/         Genéricos: logger, erros, retry, ID de correlação, CPF, datas e telefone, leitura de .xlsx e .csv
 assets/js/api/          Cliente do Web App, token da sessão, código do endereço e log.cliente
 assets/js/ui/           DOM seguro (só textContent) e abas ARIA
 assets/js/tema/         Valida, aplica e lembra o tema da empresa (tokens e logo)
@@ -30,6 +30,7 @@ assets/js/acesso/       Formulário de login
 assets/js/comum/        Ciclo da página com login (abrir, entrar, prazo, sair) e mensagens com código
 assets/js/inicio/       Entrada de / e /{código}
 assets/js/gestao/       Peças do RH e do admin (aparência)
+assets/js/cadastro/     Colaboradores e cadastro do RH e do admin: planilha pelo cabeçalho, conferência, formulário, lista
 assets/js/saude/        Entrada da médica
 assets/js/admin/        Entrada e telas do admin (bloqueados, acessos, sessões, sistema)
 assets/js/teste/        Executor e suítes da página /teste/
@@ -40,9 +41,10 @@ apps-script/            Backend: arquivos .gs colados no projeto vinculado à pl
 |---|---|
 | 00–09 Base | 00_Config, 01_Cache, 02_Lock, 03_Http, 04_Erros, 05_Texto, 06_Cripto, 07_ModoTeste, 08_Estado, 09_Escopo |
 | 10–14 Acesso | 10_Acessos, 11_Auth, 12_Bloqueio, 13_Sessao, 14_Empresas (e tema) |
-| 20–21 Cadastro | 20_Colaboradores (índice do login; o cadastro chega no Incremento 2) |
+| 20–21 Cadastro | 20_Colaboradores (índice do login, regras, lista, cadastro manual e inativação), 21_Importacao (planilha: conferir e gravar) |
 | 30–35 Casos | 35_Plataformas (reconhecimento de links) |
 | 50–54 Agenda | 51_AgendaZap |
+| 60–62 Painéis | 60_Avisos (só a gravação; a lista e "Marcar como resolvido" chegam com o painel) |
 | 70–72 Logs | 70_LogNegocio, 71_LogTecnico, 72_LogCliente |
 | 80–84 Operação | 80_Gatilhos, 81_Menu, 82_Instalacao, 83_Verificacao, 84_Versao |
 | 90–94 Testes e suporte | 90_Testes, 91_TestesIntegracao, 93_Diagnostico, 94_Cid11 |
@@ -62,6 +64,15 @@ O navegador chama o Web App direto (sem funções nem segredos na Vercel). Toda 
 - A sessão é gravada na aba Sessoes (só o SHA-256 do token), com o cache como camada rápida. Papel, empresa e pessoa vêm sempre dela, e ela fica presa ao endereço: o token de uma empresa não vale no endereço da outra.
 - 3 erros bloqueiam (escopos separados: colaborador e equipe); só o admin desbloqueia (tela ou menu da planilha). O bloqueio não derruba sessão aberta.
 - "Sair", inativar ou mudar papel/empresa na aba Acessos e "Encerrar sessões" (admin ou menu) encerram na hora.
+
+### Cadastro de colaboradores
+
+- RH e admin, abas **Colaboradores** e **Cadastro**. O RH só vê e grava a própria empresa (vem da sessão); o admin escolhe a empresa.
+- **Planilha** (.xlsx ou .csv, com "Baixar modelo"): colunas pelo nome do cabeçalho, em qualquer ordem, com coluna vazia ou extra. O navegador só lê; o servidor confere cada linha e mostra novos, alterados, reativados, sem mudança e com erro, com linha e motivo, antes de gravar. A chave é o CPF dentro da empresa: reenviar atualiza, nunca duplica nem apaga.
+- **Manual:** os mesmos cinco campos e as mesmas regras (`validarCamposColaborador`, em `20_Colaboradores.gs`).
+- Regras: CPF com dígitos verificadores (o zero que o Excel tira volta), data plausível, celular com WhatsApp (11 dígitos, DDD existente, 9 depois do DDD), unidade ativa da aba **Unidades** da empresa.
+- CPF que já está em outra empresa: mensagem neutra e aviso ao admin. Reativação: aviso ao RH. Telefone trocado de quem tem consulta marcada: aviso ao admin (o AgendaZap não é alterado).
+- Inativar fecha o período de atividade e encerra a sessão da pessoa na hora; é recusado com atestado em andamento (D15).
 
 ### Logs
 
@@ -105,13 +116,15 @@ Nada aqui importa ou referencia o `nf-mediquo` em tempo de execução: o código
 | `apps-script/82_Instalacao.gs` | `apps-script/82_Instalacao.gs` | estrutura deste produto, `atualizarSistema` |
 | `apps-script/90_Testes.gs` | `apps-script/90_Testes.gs` | suítes deste produto, `executarTestes` |
 | `assets/js/core/errors.js` | `assets/js/core/errors.js` | nada |
+| `assets/js/core/xlsx-reader.js` | `assets/js/relatorio/xlsx-reader.js` | nada |
+| `assets/js/core/tabela-reader.js` | `assets/js/relatorio/tabela-reader.js` | não para no primeiro cabeçalho vazio; CSV com `;` ou `,`, em UTF-8 ou Windows-1252; células por posição, com o número da linha |
 | `assets/js/ui/dom.js` | `assets/js/ui/dom.js` | nomes em português, ícones pelo `<symbol>` da página, troca de tela, confirmação em dois cliques |
 | `assets/js/acesso/login-view.js` | `assets/js/portal/login-view.js` | campos próprios com máscara, erro no campo, código opcional |
 | `assets/js/api/sessao-store.js` | `assets/js/portal/sessao-store.js` | `localStorage` (decisão tomada), uma chave por endereço ou frente |
 | `assets/js/admin/bloqueados-view.js` | `assets/js/gestao/desbloqueio-view.js` | tabela do padrão visual, ID opaco, papel e empresa |
 | `assets/js/core/retry.js` | `assets/js/core/retry.js` | nada |
 | `assets/js/core/logger.js` | `assets/js/core/logger.js` | falhas vão ao `log.cliente`, só com campos fixos |
-| `assets/js/api/api-client.js` | `assets/js/portal/api-client.js` | ID de correlação na resposta e no erro, modo silencioso, limite do corpo, endereço no envelope |
+| `assets/js/api/api-client.js` | `assets/js/portal/api-client.js` | ID de correlação na resposta e no erro, modo silencioso, limite do corpo, endereço no envelope, tempo máximo por chamada |
 | `assets/js/config/app.js` | `assets/js/config/portal.js` | versão do frontend e limite do corpo |
 | `vercel.json` | `vercel.json` | CSP sem jsDelivr (ainda não usado), `X-Robots-Tag`, rewrite de `/{código}` |
 

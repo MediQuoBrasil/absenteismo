@@ -1,7 +1,8 @@
 /**
  * @file Verificação do sistema, só leitura (prompt 13.1).
  *
- * Um item por linha, com ✅, ⚠️ ou ❌: configuração, Script Properties, gatilhos, planilhas e
+ * Um item por linha, com ✅, ⚠️ ou ❌: configuração (com acessos e, desde o Incremento 2, unidades
+ * por empresa), Script Properties, gatilhos, planilhas e
  * pastas, AgendaZap (só GET), fila, cancelamentos pendentes, avisos, pausas, modo teste, versão
  * publicada e funções de entrada (para achar um `.gs` que ficou de fora na colagem).
  */
@@ -40,8 +41,10 @@ const SENTINELAS_DE_ARQUIVO = Object.freeze([
   ['13_Sessao', () => typeof lerSessao],
   ['14_Empresas', () => typeof temaDaEmpresa],
   ['20_Colaboradores', () => typeof buscarColaboradorParaLogin],
+  ['21_Importacao', () => typeof classificarImportacao],
   ['35_Plataformas', () => typeof reconhecerLink],
   ['51_AgendaZap', () => typeof chamarAgendaZap],
+  ['60_Avisos', () => typeof gravarAvisos],
   ['70_LogNegocio', () => typeof registrarEvento],
   ['71_LogTecnico', () => typeof logTecnico],
   ['72_LogCliente', () => typeof acaoLogCliente],
@@ -104,6 +107,21 @@ const linhasDosAcessos = (config) => {
 };
 
 /**
+ * Unidades ativas por empresa ativa (pura). Empresa ativa sem unidade ativa é ⚠️: o cadastro recusa
+ * todas as linhas dela.
+ * @param {ConfigSistema} config
+ * @returns {Array<[string, string]>}
+ */
+const linhasDasUnidades = (config) => {
+  const ativas = Object.values(config.empresas).filter((e) => e.ativa);
+  const contagem = ativas.map((e) => [e, unidadesDaEmpresa(config, e.id).filter((u) => u.ativa).length]);
+  const semUnidade = contagem.filter(([, n]) => n === 0).map(([e]) => e.id);
+  const linhas = [['✅', `Unidades ativas: ${contagem.map(([e, n]) => `${e.id} ${n}`).join(', ') || 'nenhuma empresa ativa'}`]];
+  if (semUnidade.length > 0) linhas.push(['⚠️', `Empresa sem unidade ativa na aba Unidades (o cadastro recusa todas as linhas): ${semUnidade.join(', ')}`]);
+  return linhas;
+};
+
+/**
  * Executa a verificação e devolve as linhas.
  * @returns {ResultadoVerificacao}
  */
@@ -153,6 +171,7 @@ const verificarSistemaComResultado = () => {
     if (cfg.pausas.reconciliacao) item('⚠️', 'Reconciliação pausada');
     cfg.avisos.forEach((aviso) => item('⚠️', aviso));
     linhasDosAcessos(cfg).forEach(([simbolo, texto]) => item(simbolo, texto));
+    linhasDasUnidades(cfg).forEach(([simbolo, texto]) => item(simbolo, texto));
 
     tentar('Planilha de Estado', () => {
       const problemas = conferirAbasEstado(planilhaEstado(cfg));

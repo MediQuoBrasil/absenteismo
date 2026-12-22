@@ -5,7 +5,8 @@
  * ID de correlação devolvido junto da resposta e do erro (para o código curto na tela), limite do
  * corpo igual ao do servidor, modo `silencioso` (sem novas tentativas e sem log de erro), usado
  * pelo `log.cliente` para uma falha de envio não gerar outra, e o endereço da página no envelope
- * (Incremento 1: a sessão do colaborador e do RH fica presa a ele).
+ * (Incremento 1: a sessão do colaborador e do RH fica presa a ele). Incremento 2: tempo máximo por
+ * chamada (`timeoutMs`), para a gravação de uma planilha grande.
  *
  * Envia `{acao, dados, cid, sessao, endereco}` como `text/plain` (requisição simples: sem preflight
  * CORS, que o Apps Script não atende). O Web App responde 200 com `{ok, codigo, dados|mensagem}`;
@@ -97,9 +98,10 @@ export const montarCorpo = ({
  * @param {string} cid
  * @param {string} sessao   Token ('' quando não há).
  * @param {string} endereco Código do endereço da página ('' em /saude/ e /admin/).
+ * @param {number} [timeoutMs] Tempo máximo desta chamada (padrão: o da configuração).
  * @returns {Promise<RespostaApi>}
  */
-const tentar = async (acao, dados, cid, sessao, endereco) => {
+const tentar = async (acao, dados, cid, sessao, endereco, timeoutMs = APP_CONFIG.timeoutMs) => {
   const corpo = montarCorpo({
     acao, dados, cid, sessao, endereco,
   });
@@ -112,7 +114,7 @@ const tentar = async (acao, dados, cid, sessao, endereco) => {
       body: corpo,
       redirect: 'follow',
       credentials: 'omit',
-      signal: AbortSignal.timeout(APP_CONFIG.timeoutMs),
+      signal: AbortSignal.timeout(timeoutMs),
     });
   } catch (erro) {
     throw new ErroApi('falha de rede ou timeout', { transitorio: true, cid, cause: erro });
@@ -127,22 +129,22 @@ const tentar = async (acao, dados, cid, sessao, endereco) => {
  * Chama uma ação do Apps Script.
  * @param {string} acao             Ex.: 'sistema.ping'.
  * @param {Record<string, unknown>} [dados]
- * @param {{idempotente?: boolean, sessao?: string, silencioso?: boolean, endereco?: string}} [opcoes]
+ * @param {{idempotente?: boolean, sessao?: string, silencioso?: boolean, endereco?: string, timeoutMs?: number}} [opcoes]
  *   Só ações idempotentes ganham novas tentativas. `sessao`: token, para ações autenticadas.
  *   `silencioso`: uma tentativa, sem log de erro (para o próprio `log.cliente`). `endereco`: código
- *   do endereço da página.
+ *   do endereço da página. `timeoutMs`: tempo máximo maior que o padrão, para uma ação lenta.
  * @returns {Promise<RespostaApi>} Inclusive `ok:false` (recusa de negócio).
  * @throws {ErroApi} Rede, HTTP, resposta inválida ou URL não configurada.
  */
 export const chamarApi = async (acao, dados = {}, {
-  idempotente = false, sessao = '', silencioso = false, endereco = '',
+  idempotente = false, sessao = '', silencioso = false, endereco = '', timeoutMs = APP_CONFIG.timeoutMs,
 } = {}) => {
   const cid = novoCid();
   if (!PADRAO_ACAO.test(acao)) throw new ErroApi(`ação inválida: ${acao}`, { cid });
   if (!APP_CONFIG.gasUrl) throw new ErroApi('URL do Web App não configurada (config/app.js)', { cid });
-  if (silencioso) return tentar(acao, dados, cid, sessao, endereco);
+  if (silencioso) return tentar(acao, dados, cid, sessao, endereco, timeoutMs);
   const terminar = log.time(`api ${acao}`);
-  const resultado = await withRetry(() => tentar(acao, dados, cid, sessao, endereco), {
+  const resultado = await withRetry(() => tentar(acao, dados, cid, sessao, endereco, timeoutMs), {
     label: `api ${acao}`,
     attempts: idempotente ? 3 : 1,
     baseDelayMs: 400,

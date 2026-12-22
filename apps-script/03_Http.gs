@@ -2,7 +2,7 @@
  * @file Entrada do Web App: valida a requisição e despacha a ação.
  *
  * Origem: nf-mediquo/apps-script/03_Http.gs. Mudou: registro de ações deste produto com o papel
- * exigido de cada uma, versão do backend no ping, endereço da página no envelope (a sessão fica presa
+ * exigido de cada uma (Incremento 2: cadastro de colaboradores), versão do backend no ping, endereço da página no envelope (a sessão fica presa
  * a ele), papel e empresa no log técnico de toda ação e falha de sistema também na aba Falhas.
  *
  * POST (corpo JSON, enviado como text/plain pelo navegador para evitar preflight CORS):
@@ -112,6 +112,11 @@ const obterAcoes = () => Object.freeze({
   'equipe.login': { executar: acaoEquipeLogin, sessao: null },
   'auth.sair': { executar: acaoSair, sessao: null },
   'gestao.aparencia': { executar: acaoGestaoAparencia, sessao: REQUISITOS.GESTAO },
+  'gestao.colaboradores': { executar: acaoGestaoColaboradores, sessao: REQUISITOS.GESTAO },
+  'gestao.colaboradorSalvar': { executar: acaoGestaoColaboradorSalvar, sessao: REQUISITOS.GESTAO },
+  'gestao.colaboradorInativar': { executar: acaoGestaoColaboradorInativar, sessao: REQUISITOS.GESTAO },
+  'gestao.cadastroConferir': { executar: acaoGestaoCadastroConferir, sessao: REQUISITOS.GESTAO },
+  'gestao.cadastroGravar': { executar: acaoGestaoCadastroGravar, sessao: REQUISITOS.GESTAO },
   'admin.acessos': { executar: acaoAdminAcessos, sessao: REQUISITOS.ADMIN },
   'admin.gerarCodigo': { executar: acaoAdminGerarCodigo, sessao: REQUISITOS.ADMIN },
   'admin.bloqueados': { executar: acaoAdminBloqueados, sessao: REQUISITOS.ADMIN },

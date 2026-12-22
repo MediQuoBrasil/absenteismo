@@ -5,7 +5,8 @@ Cada incremento acrescenta casos às suítes e atualiza a contagem esperada abai
 | Incremento | `testarTudo()` | Página `/teste/` |
 |---|---|---|
 | 0 · Fundação e diagnóstico | ✅ 61/61 | ✅ 18/18 |
-| 1 · Configuração, acessos, temas, login, bloqueio e desbloqueio | **✅ 97/97** | **✅ 36/36** |
+| 1 · Configuração, acessos, temas, login, bloqueio e desbloqueio | ✅ 97/97 | ✅ 36/36 |
+| 2 · Cadastro por planilha e manual | **✅ 121/121** | **✅ 47/47** |
 
 ---
 
@@ -148,6 +149,65 @@ O prazo é conferido no servidor a cada chamada e na tela a cada minuto. Para co
 4. A linha do colaborador não tem **Expira em**: não expira.
 
 Os prazos de 48 h e 12 h também estão no `testarTudo()` (suíte "Sessão por papel").
+
+## Incremento 2 · Cadastro por planilha e manual
+
+Use o **modo teste** (`teste.ativo = sim`): os colaboradores ficam na planilha **[TESTE] Absenteísmo · Estado**. Só pessoas fictícias ou você mesmo. CPFs fictícios válidos para os testes: `012.345.678-90`, `390.533.447-05`, `862.883.667-57`, `734.065.510-76`, `153.509.460-56`, `471.235.869-64`.
+
+### 2.1 Atualizar
+
+| # | O que fazer | Esperado |
+|---|---|---|
+| 1 | Criar os **2 arquivos novos** (`21_Importacao`, `60_Avisos`) e substituir o conteúdo dos **11 alterados** (lista no `CONFIGURACAO.md`, passo 2) | São 32 `.gs` |
+| 2 | Aba **Unidades** da configuração: as unidades de cada empresa (`CONFIGURACAO.md`, passo 6, Unidades). Para o teste, pelo menos `Centro` e `Norte` ativas e uma `Sul` com `nao` na primeira empresa, e uma unidade na segunda | — |
+| 3 | Menu **Absenteísmo → Atualizar sistema** | Testes **✅ 121/121** e última linha **✅ Sistema atualizado (versão 0.3.0)** |
+| 4 | **Implantar → Gerenciar implantações → ✏️ → Nova versão** | — |
+| 5 | Menu **Verificar sistema** | Nenhum ❌; **✅ Versão 0.3.0 no editor e na implantação publicada**; linha **Unidades ativas** com a contagem por empresa |
+| 6 | Abrir `https://{endereço da Vercel}/teste/` | **✅ 47/47** e "Frontend 0.3.0" |
+
+### 2.2 Planilha de teste
+
+Monte no Excel ou no Google Sheets (e baixe como .xlsx ou .csv) uma planilha com estes títulos **nesta ordem**, de propósito fora da ordem do modelo, com a coluna C **sem título e vazia** e uma coluna extra no fim:
+
+| A | B | C | D | E | F | G |
+|---|---|---|---|---|---|---|
+| Unidade | CPF | | Nome completo | Data de nascimento | Telefone | Observações |
+| Centro | 01234567890 (digite como número: o Excel tira o zero) | | Pessoa Teste Um | 05/03/1990 | 34997758727 | x |
+| norte | 390.533.447-05 | | Pessoa Teste Dois | 21/07/1988 | (34) 99775-1111 | |
+| Centro | 86288366757 | | Telefone Fixo | 01/01/1990 | 3432221111 | |
+| Leste | 73406551076 | | Unidade Fora | 01/01/1990 | 34997750000 | |
+| Sul | 15350946056 | | Unidade Inativa | 01/01/1990 | 34997750001 | |
+| Centro | 47123586964 | | Repetido Um | 01/01/1990 | 34997750002 | |
+| Centro | 47123586964 | | Repetido Dois | 01/01/1991 | 34997750003 | |
+
+Para o CSV do Excel: **Arquivo → Salvar como → CSV (separado por vírgulas)**. O Excel brasileiro grava com `;` e em Windows-1252; os dois são aceitos, assim como `,` e UTF-8.
+
+### 2.3 Roteiro no navegador
+
+| # | O que fazer | Esperado (aceite) |
+|---|---|---|
+| 1 | `/{código do RH}` → entrar → aba **Cadastro** → **Baixar modelo** | Baixa `modelo-cadastro-colaboradores.csv` com os cinco títulos; abre no Excel com as colunas separadas |
+| 2 | **Escolher a planilha** → a de 2.2 | "Planilha lida. Colunas ignoradas: Observações." e a **Conferência antes de gravar**: Novos **2**, Com erro **5** |
+| 3 | Conferir os motivos, erros primeiro | Linha 4: "Parece telefone fixo…"; linha 5: **Unidade "Leste" não está entre as unidades da empresa**; linha 6: Unidade "Sul" está inativa; linhas 7 e 8: **CPF repetido na planilha (linhas 7 e 8)** |
+| 4 | **Gravar 2 linhas válidas** | "Gravado: 2 novo(s)… 5 linha(s) com erro ficaram de fora" |
+| 5 | Planilha **[TESTE] Absenteísmo · Estado**, aba **Colaboradores** | Duas linhas. CPF **`01234567890` com o zero**; **telefone `34997758727` (a coluna vazia no meio não fez o telefone sumir)**; nascimento `05/03/1990`; unidade `Norte` com N maiúsculo (o nome da configuração); Ativo `sim`; Períodos `[{"de":"…hoje…","ate":null}]`; Atualizado por `RH: {seu nome}` |
+| 6 | Escolher **a mesma planilha de novo** | Conferência: Novos **0**, Sem mudança **2**, Com erro **5** (os mesmos). **Gravar** fica desabilitado. Nenhuma linha nova na aba (**reenvio não duplica**) |
+| 7 | Na planilha do cliente, trocar o telefone da Pessoa Teste Dois, salvar e enviar | Alterados **1**, "Alterado · telefone"; ao gravar, a **mesma linha** da aba muda (nada é incluído) |
+| 8 | `/{código do colaborador}` → entrar com `012.345.678-90` e `05/03/1990` | Entra: "Olá, Pessoa" (o colaborador importado já faz login) |
+| 9 | Aba **Colaboradores** | As duas pessoas, com CPF, unidade e telefone. Buscar `390.533` acha a Pessoa Teste Dois; buscar `pessoa teste um` (sem maiúscula) acha a primeira |
+| 10 | **Editar** na Pessoa Teste Um → trocar o celular → **Salvar alterações** | "Pessoa Teste Um atualizado(a)." |
+| 11 | **Incluir colaborador**: CPF `123.456.789-00`, data `31/02/1990`, telefone `(34) 3222-1111`, sem unidade | O erro aparece embaixo de cada campo, sem chamar o servidor |
+| 12 | Incluir `Joana Teste`, `734.065.510-76`, `10/10/1995`, `(34) 99111-2222`, unidade Norte | "Joana Teste incluído(a)." |
+| 13 | Incluir de novo com o CPF da Pessoa Teste Um | Embaixo do CPF: "Este CPF já está cadastrado. Use "Editar" na lista de colaboradores" |
+| 14 | Aba **Colaboradores** → **Inativar** na Joana → **Confirmar inativação** | "Joana Teste inativado(a)…"; em **Cadastro: Inativos** ela aparece "Inativo desde {hoje}". Na aba: Ativo `nao`, período com `ate` |
+| 15 | Enviar uma planilha com a Joana | Reativados **1**; ao gravar, a aba **Avisos** ganha uma linha `RH · Reativação · ABERTO`, e a Joana volta como ativa, com um segundo período |
+| 16 | Na aba **Casos** da planilha de Estado, incluir à mão uma linha: ID `teste`, Empresa (ID da empresa), Colaborador (ID da Pessoa Teste Um, coluna A da aba Colaboradores), Situação `PENDENTE_AGENDAMENTO`. Tentar **Inativar** a Pessoa Teste Um | "Não é possível inativar: há um atestado em andamento… Conclua o trâmite antes…" com o código. **Apague a linha de teste da aba Casos** depois |
+| 17 | `/{código do RH}` da **outra** empresa (ou `/admin` → Cadastro → a outra empresa) → incluir alguém com o CPF da Pessoa Teste Um | Embaixo do CPF: **"Não foi possível cadastrar este CPF. Fale com a MediQuo."**, sem dizer o motivo. Na aba **Avisos**: `ADMIN · CPF em outra empresa` |
+| 18 | `/admin` → aba **Colaboradores** → trocar a **Empresa** | A lista muda; a aba **Cadastro** passa a gravar na empresa escolhida |
+| 19 | Planilha de logs do ano, aba **Eventos** | Linhas `Importação` (com as contagens), `Cadastro manual`, `Inativação`, `Reativação`, `CPF em outra empresa`. Nenhuma com data de nascimento |
+| 20 | Menu **Verificar sistema** | ⚠️ **Avisos abertos: N** (os do cadastro). Para limpar o teste, mude a Situação deles para `RESOLVIDO` na aba Avisos (a tela de avisos chega com o painel) |
+
+**Uma planilha com 1.000 pessoas** grava em poucos segundos (os novos entram numa única escrita). Se a tela disser que o servidor demorou, envie a mesma planilha de novo: o reenvio não duplica ninguém.
 
 ## Se algo não sair como esperado
 

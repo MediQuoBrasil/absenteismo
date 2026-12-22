@@ -1,5 +1,8 @@
 /**
- * @file Empresas, temas e aparência (especificação 2.1 e 2.4; prompt 6.1 e 6.6).
+ * @file Empresas, unidades, temas e aparência (especificação 2.1 e 2.4; prompt 6.1, 6.2 e 6.6).
+ *
+ * Incremento 2: aba Unidades (o cadastro aceita só unidades da empresa) e a empresa das ações do RH
+ * e do admin (`empresaDaGestao`).
  *
  * Cada empresa usa o tema dela (tokens e logo da aba Temas) ou o tema MediQuo, que é o do CSS do
  * repositório. O tema troca só tokens e logo, nunca HTML ou CSS por empresa. Tema inválido ou logo
@@ -165,6 +168,78 @@ const lerEmpresasConfig = (linhas, temas) => linhas.reduce((acc, linha, i) => {
   };
   return acc;
 }, { empresas: {}, avisos: [] });
+
+/**
+ * @typedef {Object} UnidadeConfig
+ * @property {string} nome     Como está na aba (o cadastro grava este nome).
+ * @property {boolean} ativa
+ * @property {string} inicio   Início no produto, `aaaa-mm-dd` ('' se vazio).
+ */
+
+/** Tamanho máximo do nome de uma unidade. */
+const UNIDADE_NOME_MAX = 60;
+
+/**
+ * Lê a aba Unidades (Incremento 2). Linha com empresa desconhecida, nome vazio ou longo demais,
+ * "ativa" fora de sim/nao ou repetida (mesma empresa e nome, sem diferença de acento ou maiúsculas)
+ * fica de fora e vira aviso; início inválido vale vazio, com aviso. Nunca derruba a configuração.
+ * @param {Array<Array<string>>} linhas Corpo da aba, como texto exibido.
+ * @param {Record<string, EmpresaConfig>} empresas
+ * @returns {{unidades: Record<string, UnidadeConfig[]>, avisos: string[]}} Por ID de empresa.
+ */
+const lerUnidadesConfig = (linhas, empresas) => {
+  const unidades = {};
+  const avisos = [];
+  const vistas = new Set();
+  linhas.forEach((linha, i) => {
+    const empresa = normalizarEspacos(linha[0]).toLowerCase();
+    const nome = normalizarEspacos(linha[1]);
+    if (empresa === '' && nome === '') return;
+    const rotulo = `${ABAS_CONFIG.UNIDADES} linha ${i + 2}`;
+    const ativa = normalizarEspacos(linha[2]).toLowerCase();
+    const chave = `${empresa}|${normalizarNomeComparacao(nome)}`;
+    let motivo = '';
+    if (!empresas[empresa]) motivo = 'empresa não está na aba Empresas';
+    else if (nome === '' || nome.length > UNIDADE_NOME_MAX) motivo = `nome vazio ou com mais de ${UNIDADE_NOME_MAX} letras`;
+    else if (ativa !== 'sim' && ativa !== 'nao') motivo = 'ativa deve ser sim ou nao';
+    else if (vistas.has(chave)) motivo = 'unidade repetida na mesma empresa';
+    if (motivo !== '') {
+      avisos.push(`${rotulo}: ${motivo} (linha ignorada)`);
+      return;
+    }
+    vistas.add(chave);
+    const inicioBruto = normalizarEspacos(linha[3]);
+    const inicio = inicioBruto === '' ? '' : lerDataIso(inicioBruto);
+    if (inicioBruto !== '' && inicio === '') avisos.push(`${rotulo}: início no produto inválido (use dd/mm/aaaa)`);
+    unidades[empresa] = [...(unidades[empresa] || []), { nome, ativa: ativa === 'sim', inicio }];
+  });
+  return { unidades, avisos };
+};
+
+/**
+ * Unidades de uma empresa (vazio se nenhuma).
+ * @param {ConfigSistema} config
+ * @param {string} empresaId
+ * @returns {UnidadeConfig[]}
+ */
+const unidadesDaEmpresa = (config, empresaId) => (config.unidades && config.unidades[empresaId]) || [];
+
+/**
+ * Empresa de uma ação do RH ou do admin: RH, sempre a da sessão (o que o navegador manda é
+ * ignorado); admin, a informada, que precisa existir na configuração.
+ * @param {ContextoAutenticado} contexto
+ * @param {Record<string, unknown>} dados
+ * @returns {string}
+ * @throws {ErroApp} NAO_ENCONTRADO (empresa inexistente: a mesma resposta de qualquer ID desconhecido).
+ */
+const empresaDaGestao = (contexto, dados) => {
+  const { sessao, config } = contexto;
+  const empresaId = sessao.papel === PAPEIS.RH ? sessao.empresa : String(dados.empresa ?? '');
+  if (!Object.prototype.hasOwnProperty.call(config.empresas, empresaId)) {
+    throw new ErroApp(CODIGOS_ERRO.NAO_ENCONTRADO, 'empresa inexistente na ação de gestão');
+  }
+  return empresaId;
+};
 
 /**
  * O tema configurado para a empresa existe e é válido?

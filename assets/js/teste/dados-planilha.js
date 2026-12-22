@@ -1,0 +1,47 @@
+/**
+ * @file Planilha .xlsx fictícia para a suíte do cadastro (gerada por script, dados inventados).
+ *
+ * Aba "Colaboradores": A Nome completo · B CPF · C (coluna sem título e vazia) · D Data de nascimento ·
+ * E Telefone · F Unidade · G Observações (coluna extra).
+ * Linha 2: CPF gravado como número (sem o zero à esquerda), data como célula de data (05/03/1990) e
+ * telefone como número. Linha 3: tudo como texto. Linha 4: vazia. Linha 5: só o nome.
+ */
+
+/** Conteúdo do .xlsx em base64. */
+// eslint-disable-next-line import/prefer-default-export -- padrão do projeto: exports nomeados.
+export const PLANILHA_XLSX_BASE64 = [
+  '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',
+  'AMIBAADeBwAAAAA=',
+].join('');

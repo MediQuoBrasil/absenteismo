@@ -4,6 +4,7 @@
  * Origem: nf-mediquo/apps-script/90_Testes.gs. Mudou: suítes deste produto e `executarTestes`, que
  * devolve o resultado sem lançar (usado por `atualizarSistema` e pelo menu). Incremento 1: acessos e
  * código, temas, bloqueio, sessão por papel, login e abertura das quatro frentes, índice do login.
+ * Incremento 2: unidades, regras do cadastro, importação por planilha, cadastro manual e avisos.
  *
  * Como rodar: no editor, selecione `testarTudo` e clique em Executar. O registro mostra cada falha
  * e o resumo; se algo falhar, a execução termina com erro (vermelha em "Execuções").
@@ -165,6 +166,10 @@ const configBrutaTeste = () => {
       linhaAcessoTeste({
         id: 'admin', nome: 'Admin Teste', cpf: CPFS_TESTE.ADMIN, nascimento: '01/01/1980', papel: 'ADMIN', empresa: '',
       }),
+    ],
+    unidades: [
+      ['empresa-a', 'Centro', 'sim', '04/01/2027'], ['empresa-a', 'Norte', 'sim', ''], ['empresa-a', 'Sul', 'nao', ''],
+      ['empresa-b', 'Matriz', 'sim', ''],
     ],
   };
 };
@@ -1060,6 +1065,269 @@ const testesLogClienteIncremento1 = () => {
     }],
   ]);
 };
+
+/* ───────────────────────── Incremento 2: cadastro ───────────────────────── */
+
+/** Data "de hoje" fixa dos testes do cadastro. */
+const HOJE_TESTE = '2027-01-04';
+
+/**
+ * Linha da planilha do cliente, como o navegador manda.
+ * @param {number} linha
+ * @param {Partial<Record<'nome'|'cpf'|'nascimento'|'telefone'|'unidade', string>>} [c]
+ * @returns {Record<string, unknown>}
+ */
+const entradaTeste = (linha, c = {}) => ({
+  linha,
+  nome: c.nome ?? 'Marina Alves',
+  cpf: c.cpf ?? CPFS_TESTE.COLAB,
+  nascimento: c.nascimento ?? '05/03/1990',
+  telefone: c.telefone ?? '34997758727',
+  unidade: c.unidade ?? 'Centro',
+});
+
+/**
+ * Registro da aba Colaboradores (como `registroColaboradorDaLinha` devolve).
+ * @param {Partial<RegistroColaborador>} [c]
+ * @returns {RegistroColaborador}
+ */
+const registroTeste = (c = {}) => registroColaboradorDaLinha({
+  linha: c.linha ?? 2,
+  valores: [
+    c.id ?? 'c1', c.empresa ?? 'empresa-a', c.cpf ?? CPFS_TESTE.COLAB, c.nome ?? 'Marina Alves', c.nascimento ?? '05/03/1990',
+    c.telefone ?? '34997758727', c.unidade ?? 'Centro', c.ativo === false ? 'nao' : 'sim',
+    JSON.stringify(c.periodos ?? [{ de: '2026-12-01', ate: c.ativo === false ? '2026-12-20' : null }]), '', '', '',
+  ],
+});
+
+/** @returns {ResultadoCaso[]} */
+const testesUnidades = () => {
+  const config = configTeste();
+  return rodarSuite('Unidades e empresa da ação de gestão', [
+    ['Unidades por empresa, com início em ISO; inválidas ficam de fora com aviso', () => {
+      afirmarIgual(config.unidades['empresa-a'].map((u) => `${u.nome}:${u.ativa}:${u.inicio}`).join(), 'Centro:true:2027-01-04,Norte:true:,Sul:false:', 'empresa-a');
+      const r = lerUnidadesConfig([
+        ['empresa-a', 'Centro', 'sim', ''], ['empresa-a', ' centro ', 'sim', ''], ['nao-existe', 'X', 'sim', ''],
+        ['empresa-a', '', 'sim', ''], ['empresa-a', 'Leste', 'talvez', ''], ['empresa-a', 'Oeste', 'sim', '31/02/2027'], ['', '', '', ''],
+      ], config.empresas);
+      afirmarIgual(r.unidades['empresa-a'].map((u) => `${u.nome}:${u.inicio}`).join(), 'Centro:,Oeste:', 'aceitas');
+      afirmarIgual(r.avisos.length, 5, 'avisos');
+    }],
+    ['Empresa da ação: RH sempre a da sessão; admin precisa informar uma que existe', () => {
+      const rh = { config, sessao: sessaoTeste({ papel: PAPEIS.RH, empresa: 'empresa-a' }) };
+      afirmarIgual(empresaDaGestao(rh, { empresa: 'empresa-b' }), 'empresa-a', 'RH ignora o navegador');
+      const admin = { config, sessao: sessaoTeste({ papel: PAPEIS.ADMIN, empresa: ESCOPO_TODAS }) };
+      afirmarIgual(empresaDaGestao(admin, { empresa: 'empresa-b' }), 'empresa-b', 'admin');
+      [{}, { empresa: 'nao-existe' }, { empresa: '__proto__' }].forEach((d, i) => afirmarLanca(
+        () => empresaDaGestao(admin, d), ehCodigo(CODIGOS_ERRO.NAO_ENCONTRADO), `admin ${i}`,
+      ));
+    }],
+    ['Estado da sessão: RH e admin recebem as unidades', () => {
+      const rh = estadoDaSessao(config, sessaoTeste({ papel: PAPEIS.RH, nome: 'Ana RH', expiraEm: 5 }));
+      afirmarIgual(rh.unidades.map((u) => u.nome).join(), 'Centro,Norte,Sul', 'RH');
+      const admin = estadoDaSessao(config, sessaoTeste({ papel: PAPEIS.ADMIN, empresa: ESCOPO_TODAS }));
+      afirmarIgual(admin.empresas.find((e) => e.id === 'empresa-b').unidades[0].nome, 'Matriz', 'admin');
+    }],
+    ['Verificação: empresa ativa sem unidade ativa é ⚠️', () => {
+      const linhas = linhasDasUnidades(config);
+      afirmarIgual(linhas[0][1], 'Unidades ativas: empresa-a 2, empresa-b 1', 'contagem');
+      afirmarIgual(linhasDasUnidades({ ...config, unidades: {} })[1][0], '⚠️', 'sem unidade');
+    }],
+  ]);
+};
+
+/** @returns {ResultadoCaso[]} */
+const testesCadastroRegras = () => {
+  const unidades = configTeste().unidades['empresa-a'];
+  const validar = (c) => validarCamposColaborador(entradaTeste(2, c), unidades, HOJE_TESTE);
+  const erro = (c, campo) => validar(c).erros[campo] || '';
+  return rodarSuite('Regras do cadastro (6.2)', [
+    ['CPF numérico do Excel recupera o zero à esquerda; formatado também vale', () => {
+      afirmarIgual(validar({ cpf: '1234567890' }).dados.cpf, '01234567890', 'número sem zero');
+      afirmarIgual(validarCamposColaborador({ ...entradaTeste(2), cpf: 1234567890 }, unidades, HOJE_TESTE).dados.cpf, '01234567890', 'tipo número');
+      afirmarIgual(validar({ cpf: '012.345.678-90' }).dados.cpf, '01234567890', 'pontuado');
+      afirmarIgual(erro({ cpf: '12345678900' }, 'cpf'), 'CPF inválido', 'dígito');
+      afirmarIgual(/notação científica/.test(erro({ cpf: '1,23457E+10' }, 'cpf')), true, 'científico');
+      afirmarIgual(erro({ cpf: '' }, 'cpf'), 'CPF vazio', 'vazio');
+    }],
+    ['Telefone: celular com WhatsApp; fixo, 55 na frente, DDD e 9 com mensagem própria', () => {
+      afirmarIgual(validar({ telefone: '(34) 99775-8727' }).dados.telefone, '34997758727', 'formatado');
+      afirmarIgual(validarCamposColaborador({ ...entradaTeste(2), telefone: 34997758727 }, unidades, HOJE_TESTE).dados.telefone, '34997758727', 'número');
+      afirmarIgual(/telefone fixo/.test(erro({ telefone: '3432221111' }, 'telefone')), true, 'fixo');
+      afirmarIgual(/55 do começo/.test(erro({ telefone: '5534997758727' }, 'telefone')), true, '55');
+      afirmarIgual(erro({ telefone: '20997758727' }, 'telefone'), 'DDD 20 não existe', 'DDD');
+      afirmarIgual(/9 depois do DDD/.test(erro({ telefone: '34897758727' }, 'telefone')), true, '9');
+      afirmarIgual(/11 números/.test(erro({ telefone: '349977587' }, 'telefone')), true, 'curto');
+    }],
+    ['Data: dd/mm/aaaa, aaaa-mm-dd (célula de data do .xlsx) e idade plausível', () => {
+      afirmarIgual(validar({ nascimento: '5/3/1990' }).dados.nascimento, '1990-03-05', 'sem zero');
+      afirmarIgual(validar({ nascimento: '1990-03-05' }).dados.nascimento, '1990-03-05', 'ISO');
+      afirmarIgual(/inválida/.test(erro({ nascimento: '31/02/1990' }, 'nascimento')), true, 'calendário');
+      afirmarIgual(/inválida/.test(erro({ nascimento: '05/03/90' }, 'nascimento')), true, 'ano com 2 dígitos');
+      afirmarIgual(/fora do esperado/.test(erro({ nascimento: '05/01/2013' }, 'nascimento')), true, 'menos de 14 anos');
+      afirmarIgual(erro({ nascimento: '04/01/2013' }, 'nascimento'), '', '14 anos hoje');
+      afirmarIgual(/fora do esperado/.test(erro({ nascimento: '01/01/1926' }, 'nascimento')), true, 'mais de 100');
+    }],
+    ['Unidade: da lista da empresa, sem diferença de acento ou maiúsculas; fora ou inativa é erro', () => {
+      afirmarIgual(validar({ unidade: '  centro ' }).dados.unidade, 'Centro', 'nome da configuração');
+      afirmarIgual(erro({ unidade: 'Sul' }, 'unidade'), 'Unidade "Sul" está inativa', 'inativa');
+      afirmarIgual(erro({ unidade: 'Leste' }, 'unidade'), 'Unidade "Leste" não está entre as unidades da empresa', 'fora');
+      afirmarIgual(erro({ unidade: '' }, 'unidade'), 'Unidade vazia', 'vazia');
+    }],
+    ['Nome: espaços normalizados; vazio ou longo demais é erro; campo de outro tipo vira vazio', () => {
+      afirmarIgual(validar({ nome: '  Marina   Alves ' }).dados.nome, 'Marina Alves', 'espaços');
+      afirmarIgual(erro({ nome: 'x'.repeat(121) }, 'nome'), 'Nome com mais de 120 letras', 'longo');
+      afirmarIgual(validarCamposColaborador({ ...entradaTeste(2), nome: { a: 1 } }, unidades, HOJE_TESTE).erros.nome, 'Nome vazio', 'objeto');
+    }],
+    ['Períodos: novo abre, inativar fecha, reativar abre outro; célula inválida vira lista vazia', () => {
+      const aberto = abrirPeriodo([], HOJE_TESTE);
+      afirmarIgual(JSON.stringify(aberto), '[{"de":"2027-01-04","ate":null}]', 'abre');
+      afirmarIgual(abrirPeriodo(aberto, '2027-02-01'), aberto, 'já aberto');
+      const fechado = fecharPeriodo(aberto, '2027-02-01', '');
+      afirmarIgual(JSON.stringify(fechado), '[{"de":"2027-01-04","ate":"2027-02-01"}]', 'fecha');
+      afirmarIgual(abrirPeriodo(fechado, '2027-03-01').length, 2, 'reabre');
+      afirmarIgual(JSON.stringify(fecharPeriodo([], '2027-02-01', '2026-12-01')), '[{"de":"2026-12-01","ate":"2027-02-01"}]', 'cadastro antigo');
+      afirmarIgual(lerPeriodos('x').length, 0, 'inválida');
+      afirmarIgual(lerPeriodos('[{"de":"2027-01-01","ate":null},{"de":"x"}]').length, 1, 'item inválido');
+    }],
+    ['Linha gravada: CPF, data e telefone como texto fixo; nome que parece fórmula neutralizado', () => {
+      const v = valoresDoColaborador({
+        id: 'c1',
+        empresa: 'empresa-a',
+        dados: {
+          nome: '=HYPERLINK("x")', cpf: '01234567890', nascimento: '1990-03-05', telefone: '34997758727', unidade: 'Centro',
+        },
+        ativo: true,
+        periodos: [],
+        criadoEm: '',
+        instante: Date.UTC(2027, 0, 4),
+        autor: 'RH: Ana',
+      });
+      afirmarIgual(`${v[2]}|${v[4]}|${v[5]}|${v[7]}`, "'01234567890|'05/03/1990|'34997758727|sim", 'texto');
+      afirmarIgual(v[3], '\'=HYPERLINK("x")', 'fórmula');
+    }],
+    ['Lido da aba: CPF como número e data como texto; tela sem dados de outra coluna', () => {
+      const r = registroTeste({ cpf: 1234567890, ativo: false });
+      afirmarIgual(`${r.cpf}|${r.nascimento}|${r.ativo}`, '01234567890|1990-03-05|false', 'registro');
+      const t = colaboradorParaTela(r);
+      afirmarIgual(t.inativoDesde, '2026-12-20', 'inativo desde');
+      afirmarIgual(Object.keys(t).join(), 'id,nome,cpf,nascimento,telefone,unidade,ativo,inativoDesde', 'campos');
+    }],
+  ]);
+};
+
+/** @returns {ResultadoCaso[]} */
+const testesImportacao = () => {
+  const unidades = configTeste().unidades['empresa-a'];
+  const classificar = (linhas, registros) => classificarImportacao(lerEntradasImportacao({ linhas }), registros, 'empresa-a', unidades, HOJE_TESTE);
+  const ehInvalida = ehCodigo(CODIGOS_ERRO.REQUISICAO_INVALIDA);
+  return rodarSuite('Importação por planilha (6.2)', [
+    ['Novos, alterados, reativados, sem mudança e com erro, com linha e motivo', () => {
+      const registros = [
+        registroTeste({ id: 'c1' }),
+        registroTeste({ id: 'c2', linha: 3, cpf: CPFS_TESTE.RH_A, nome: 'Paulo Reis' }),
+        registroTeste({ id: 'c3', linha: 4, cpf: CPFS_TESTE.MEDICA, nome: 'Carla Nunes', ativo: false }),
+      ];
+      const r = classificar([
+        entradaTeste(2),
+        entradaTeste(3, { cpf: CPFS_TESTE.RH_A, nome: 'Paulo Reis', telefone: '34999990000' }),
+        entradaTeste(4, { cpf: CPFS_TESTE.MEDICA, nome: 'Carla Nunes' }),
+        entradaTeste(5, { cpf: CPFS_TESTE.ADMIN, nome: 'Nova Pessoa' }),
+        entradaTeste(7, { cpf: '11122233396', unidade: 'Leste' }),
+      ], registros);
+      afirmarIgual(JSON.stringify(r.resumo), '{"novos":1,"alterados":1,"reativados":1,"semMudanca":1,"erros":1}', 'resumo');
+      afirmarIgual(r.linhas.map((l) => `${l.linha}:${l.situacao}`).join(), '3:alterado,4:reativado,5:novo,7:erro', 'linhas');
+      afirmarIgual(r.linhas[0].campos.join(), 'telefone', 'campos');
+      afirmarIgual(r.linhas[3].motivo, 'Unidade "Leste" não está entre as unidades da empresa', 'motivo');
+      afirmarIgual(`${r.plano.novos.length}|${r.plano.alterados.length}|${r.plano.reativados.length}`, '1|1|1', 'plano');
+    }],
+    ['Reenviar a mesma planilha não duplica; quem ficou de fora não é apagado nem inativado', () => {
+      const registros = [registroTeste({ id: 'c1' }), registroTeste({ id: 'c2', linha: 3, cpf: CPFS_TESTE.RH_A })];
+      const r = classificar([entradaTeste(2)], registros);
+      afirmarIgual(JSON.stringify(r.resumo), '{"novos":0,"alterados":0,"reativados":0,"semMudanca":1,"erros":0}', 'resumo');
+      afirmarIgual(r.plano.novos.length + r.plano.alterados.length + r.plano.reativados.length, 0, 'nada a gravar');
+    }],
+    ['CPF repetido na planilha: erro em todas as linhas dele', () => {
+      const r = classificar([entradaTeste(3), entradaTeste(9, { nome: 'Outra' }), entradaTeste(12, { nome: 'Mais uma' })], []);
+      afirmarIgual(r.linhas.every((l) => l.motivo === 'CPF repetido na planilha (linhas 3, 9 e 12)'), true, 'motivo');
+      afirmarIgual(r.plano.novos.length, 0, 'nenhum');
+    }],
+    ['CPF de outra empresa: mensagem neutra, sem dizer qual, e vai para o plano de avisos', () => {
+      const r = classificar([entradaTeste(2)], [registroTeste({ empresa: 'empresa-b' })]);
+      afirmarIgual(r.linhas[0].motivo, 'Não foi possível cadastrar este CPF. Fale com a MediQuo.', 'neutra');
+      afirmarIgual(r.plano.outraEmpresa[0].registro.empresa, 'empresa-b', 'aviso');
+      afirmarIgual(JSON.stringify(conferenciaParaTela(r)).includes('empresa-b'), false, 'a tela não sabe da outra');
+    }],
+    ['Forma das linhas: vazia, repetida, fora da faixa ou acima de 3.000 é recusada', () => {
+      [{}, { linhas: [] }, { linhas: 'x' }, { linhas: [{ linha: 1 }] }, { linhas: [{ linha: 2 }, { linha: 2 }] },
+        { linhas: [{ linha: '2' }] }, { linhas: [null] }, { linhas: Array.from({ length: 3001 }, (_, i) => ({ linha: i + 2 })) }]
+        .forEach((d, i) => afirmarLanca(() => lerEntradasImportacao(d), ehInvalida, `forma ${i}`));
+      afirmarIgual(lerEntradasImportacao({ linhas: [{ linha: 2, cpf: 1234567890, extra: 'x' }] })[0].campos.cpf, '1234567890', 'número vira texto');
+    }],
+    ['Resumo para o log', () => {
+      afirmarIgual(descreverResumoImportacao({
+        novos: 1, alterados: 2, reativados: 0, semMudanca: 5, erros: 1,
+      }), '1 novo(s), 2 alterado(s), 0 reativado(s), 5 sem mudança, 1 com erro', 'texto');
+    }],
+  ]);
+};
+
+/** @returns {ResultadoCaso[]} */
+const testesCadastroManual = () => {
+  const dados = (c = {}) => validarCamposColaborador(entradaTeste(2, c), configTeste().unidades['empresa-a'], HOJE_TESTE).dados;
+  const registros = [
+    registroTeste({ id: 'c1' }),
+    registroTeste({ id: 'c2', linha: 3, cpf: CPFS_TESTE.RH_A, nome: 'Inativa', ativo: false }),
+    registroTeste({ id: 'c9', linha: 4, cpf: CPFS_TESTE.MEDICA, empresa: 'empresa-b' }),
+  ];
+  const decidir = (id, d) => decidirCadastroManual(registros, 'empresa-a', id, d);
+  return rodarSuite('Cadastro manual e inativação (6.2)', [
+    ['Incluir: novo; CPF já ativo é recusado; CPF inativo é reativado', () => {
+      afirmarIgual(decidir('', dados({ cpf: CPFS_TESTE.ADMIN })).situacao, 'novo', 'novo');
+      const ativo = decidir('', dados());
+      afirmarIgual(`${ativo.situacao}|${/Editar/.test(ativo.erros.cpf)}`, 'erro|true', 'ativo');
+      const inativo = decidir('', dados({ cpf: CPFS_TESTE.RH_A }));
+      afirmarIgual(`${inativo.situacao}|${inativo.plano.reativados[0].registro.id}`, 'reativado|c2', 'reativa');
+    }],
+    ['Editar: troca de CPF vale se ninguém usa; CPF de outra pessoa ou de outra empresa é recusado', () => {
+      const troca = decidir('c1', dados({ cpf: CPFS_TESTE.ADMIN }));
+      afirmarIgual(`${troca.situacao}|${troca.plano.alterados[0].campos.join()}`, 'alterado|cpf', 'troca');
+      afirmarIgual(decidir('c1', dados({ cpf: CPFS_TESTE.RH_A })).situacao, 'erro', 'outra pessoa');
+      const outra = decidir('c1', dados({ cpf: CPFS_TESTE.MEDICA }));
+      afirmarIgual(`${outra.erros.cpf}|${outra.plano.outraEmpresa.length}`, `${REGRAS_CADASTRO.CPF_OUTRA_EMPRESA}|1`, 'outra empresa');
+      afirmarIgual(decidir('c1', dados()).situacao, 'sem_mudanca', 'sem mudança');
+    }],
+    ['ID de outra empresa ou inexistente: mesma resposta (isolamento)', () => {
+      afirmarIgual(decidir('c9', dados()).situacao, 'nao_encontrado', 'outra empresa');
+      afirmarIgual(decidir('zz', dados()).situacao, 'nao_encontrado', 'inexistente');
+      afirmarLanca(() => lerIdColaborador('a b'), ehCodigo(CODIGOS_ERRO.REQUISICAO_INVALIDA), 'formato');
+      afirmarIgual(lerIdColaborador(undefined), '', 'ausente');
+    }],
+    ['Inativar só sem caso em andamento (D15); a mensagem diz o que fazer', () => {
+      afirmarIgual(SITUACOES_CASO_ABERTO.join(), 'PENDENTE_AGENDAMENTO,AGENDADO', 'situações');
+      afirmarIgual(/Conclua o trâmite/.test(new ErroApp(CODIGOS_ERRO.INATIVACAO_RECUSADA).mensagemUsuario), true, 'mensagem');
+    }],
+    ['Avisos: não repete o aberto com a mesma chave; resolvido não impede um novo', () => {
+      const existentes = [
+        { linha: 2, valores: ['a1', 'empresa-a', 'RH', 'Reativação', 'c1', '', '', 'k1', AVISO.ABERTO] },
+        { linha: 3, valores: ['a2', 'empresa-a', 'RH', 'Reativação', 'c1', '', '', 'k2', AVISO.RESOLVIDO] },
+      ];
+      const novos = ['k1', 'k2', 'k3', 'k3'].map((chave) => ({ chave }));
+      afirmarIgual(avisosQueFaltam(novos, existentes).map((a) => a.chave).join(), 'k2,k3', 'faltam');
+    }],
+    ['HTTP: ações do cadastro exigem sessão de RH ou admin', () => {
+      const acoes = obterAcoes();
+      ['gestao.colaboradores', 'gestao.colaboradorSalvar', 'gestao.colaboradorInativar', 'gestao.cadastroConferir', 'gestao.cadastroGravar']
+        .forEach((acao) => {
+          afirmarIgual(acoes[acao].sessao, REQUISITOS.GESTAO, acao);
+          const r = tratarRequisicao(eventoPost({ acao, cid: Utilities.getUuid().toLowerCase(), dados: {} }));
+          afirmarIgual(r.codigo, 'SESSAO_INVALIDA', `${acao} sem token`);
+        });
+      afirmarIgual(sessaoAtende(sessaoTeste({ papel: PAPEIS.MEDICA }), REQUISITOS.GESTAO), false, 'médica não cadastra');
+    }],
+  ]);
+};
+
 /* ───────────────────────── Entrada ───────────────────────── */
 
 /**
@@ -1073,6 +1341,7 @@ const executarTestes = () => {
     ...testesGatilhos(), ...testesVersaoECripto(), ...testesDiagnostico(), ...testesInstalacao(),
     ...testesTextoIncremento1(), ...testesAcessos(), ...testesTemas(), ...testesBloqueio(), ...testesSessao(),
     ...testesAuth(), ...testesColaboradoresIndice(), ...testesLogClienteIncremento1(),
+    ...testesUnidades(), ...testesCadastroRegras(), ...testesImportacao(), ...testesCadastroManual(),
   ];
   const falhas = resultados.filter((r) => !r.ok);
   return { resultados, falhas, resumo: `${resultados.length - falhas.length}/${resultados.length} testes passaram` };

@@ -16,18 +16,20 @@ Passo a passo para quem não programa. Tudo se faz pelo navegador: editor do App
 3. Volte ao **Editor** (`< >`). Cole o conteúdo de `apps-script/appsscript.json` no arquivo `appsscript.json`.
 4. Crie um arquivo de script (**+ → Script**) para cada `.gs` da pasta `apps-script/`, **com o mesmo nome** (sem o `.gs`; o editor acrescenta) e **nesta ordem**, colando o conteúdo de cada um. Apague o `Código.gs` que vem vazio.
 
-| Arquivo | Incremento 0 | Incremento 1 |
-|---|---|---|
-| 00_Config, 01_Cache, 02_Lock, 03_Http, 04_Erros, 05_Texto, 06_Cripto, 07_ModoTeste, 08_Estado, 09_Escopo | novos | alterados: 00, 03, 04, 05, 09 |
-| 10_Acessos, 11_Auth, 12_Bloqueio, 13_Sessao, 14_Empresas | — | **novos** |
-| 20_Colaboradores | — | **novo** |
-| 35_Plataformas | novo | — |
-| 51_AgendaZap | novo | — |
-| 70_LogNegocio, 71_LogTecnico, 72_LogCliente | novos | alterado: 72 |
-| 80_Gatilhos, 81_Menu, 82_Instalacao, 83_Verificacao, 84_Versao | novos | alterados: todos |
-| 90_Testes, 91_TestesIntegracao, 93_Diagnostico, 94_Cid11 | novos | alterado: 90 |
+| Arquivo | Incremento 0 | Incremento 1 | Incremento 2 |
+|---|---|---|---|
+| 00_Config, 01_Cache, 02_Lock, 03_Http, 04_Erros, 05_Texto, 06_Cripto, 07_ModoTeste, 08_Estado, 09_Escopo | novos | alterados: 00, 03, 04, 05, 09 | alterados: 00, 03, 04 |
+| 10_Acessos, 11_Auth, 12_Bloqueio, 13_Sessao, 14_Empresas | — | **novos** | alterados: 10, 11, 14 |
+| 20_Colaboradores | — | **novo** | alterado |
+| 21_Importacao | — | — | **novo** |
+| 35_Plataformas | novo | — | — |
+| 51_AgendaZap | novo | — | — |
+| 60_Avisos | — | — | **novo** |
+| 70_LogNegocio, 71_LogTecnico, 72_LogCliente | novos | alterado: 72 | — |
+| 80_Gatilhos, 81_Menu, 82_Instalacao, 83_Verificacao, 84_Versao | novos | alterados: todos | alterados: 83, 84 |
+| 90_Testes, 91_TestesIntegracao, 93_Diagnostico, 94_Cid11 | novos | alterado: 90 | alterado: 90 |
 
-São **30 arquivos `.gs`**. Num incremento, crie só os novos e substitua o conteúdo inteiro dos alterados. Se faltar algum, o `verificarSistema` aponta qual.
+São **32 arquivos `.gs`**. Num incremento, crie só os novos e substitua o conteúdo inteiro dos alterados. Se faltar algum, o `verificarSistema` aponta qual.
 
 ## 3. Propriedades do script (segredos)
 
@@ -118,6 +120,20 @@ Uma linha por pessoa **e papel** (a mesma pessoa como RH e admin são duas linha
 - Linha com erro (CPF inválido, data inválida, papel desconhecido, empresa que não existe, repetida) é **ignorada**, ninguém entra por ela, e aparece como ⚠️ com o número da linha.
 - Pelo menos um **ADMIN ativo**: é quem desbloqueia CPF pelo site. Se o próprio admin for bloqueado: menu **Absenteísmo → Desbloquear CPF…**.
 
+### Unidades (aba Unidades)
+
+O cadastro de colaboradores só aceita unidades desta aba (Incremento 2). Uma linha por unidade:
+
+| Coluna | O que vai |
+|---|---|
+| Empresa | ID da empresa da aba Empresas |
+| Nome | como o RH escreve na planilha (ex.: `Centro`). A comparação ignora acento, maiúsculas e espaços a mais; o cadastro grava o nome desta coluna |
+| Ativa | `sim` ou `nao`. Unidade inativa não recebe cadastro novo (a planilha mostra o erro na linha) |
+| Início no produto | `dd/mm/aaaa` em que a unidade entrou no produto (usado no dashboard, Incremento 7). Pode ficar vazio por enquanto |
+
+- Cada empresa ativa precisa de pelo menos uma unidade ativa; sem isso o **Verificar sistema** mostra ⚠️ e o cadastro recusa todas as linhas.
+- Linha com empresa desconhecida, nome vazio, `ativa` fora de `sim`/`nao` ou repetida na mesma empresa é ignorada e aparece como ⚠️ com o número da linha.
+
 ### Endereços das frentes
 
 | Frente | Endereço |
@@ -141,7 +157,9 @@ Menu **Absenteísmo → Atualizar sistema** (ou `atualizarSistema` no editor). F
 | Configuração inválida | A mensagem diz a chave e o problema; corrija na planilha e **Recarregar configuração** |
 | Versões diferentes | Implantar → Gerenciar implantações → ✏️ → Nova versão |
 | Modo teste ligado / pausas | Só aviso: confirme que é o que você quer |
-| ⚠️ Acessos linha N: … / Temas linha N: … / Empresas linha N: … | A mensagem diz a linha e o problema; corrija na planilha e **Recarregar configuração** |
+| ⚠️ Acessos linha N: … / Temas linha N: … / Empresas linha N: … / Unidades linha N: … | A mensagem diz a linha e o problema; corrija na planilha e **Recarregar configuração** |
+| ⚠️ Empresa sem unidade ativa na aba Unidades | Inclua as unidades da empresa (passo 6, Unidades) |
+| ⚠️ Avisos abertos: N | Avisos do cadastro na aba **Avisos** da planilha de Estado (reativação, CPF em outra empresa, telefone trocado com consulta marcada). A lista na tela chega com o painel |
 | ⚠️ Nenhum admin ativo | Inclua uma linha `ADMIN` ativa na aba Acessos |
 | ⚠️ Médica ou admin sem código de acesso | Gere o código pela tela `/admin/` → Acessos |
 
