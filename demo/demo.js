@@ -72,12 +72,28 @@ const SERIE = {
 const FATOR_DIAS = [2.6, 2.9, 3.2];
 const DECL = { koch: [5, 6, 4, 2], unidasul: [4, 5, 3, 2] }; // jan–abr/27
 
+/* ── Período do dashboard: só a operação de 2027 (01/01 até hoje, 14/04) ── */
+const OP_MESES = [8, 9, 10, 11];
+const OP_NOMES = ['Janeiro', 'Fevereiro', 'Março', 'Abril'];
+const OP_DE = '2027-01-01';
+const OP_ATE = '2027-04-14';
+/** Primeiro e último dia (ISO) de cada mês de operação; abr/27 vai até hoje. */
+const OP_LIMITES = [['2027-01-01', '2027-01-31'], ['2027-02-01', '2027-02-28'], ['2027-03-01', '2027-03-31'], ['2027-04-01', '2027-04-14']];
+
+/**
+ * Dias corridos de `de` a `ate`, inclusive (datas ISO).
+ * @param {string} de
+ * @param {string} ate
+ * @returns {number}
+ */
+const diasEntre = (de, ate) => Math.round((Date.parse(`${ate}T00:00Z`) - Date.parse(`${de}T00:00Z`)) / 86400000) + 1;
+
 /* ── Estado ── */
 const novoEstado = () => ({
   rota: 'colaborador', emp: 'koch', visual: 'empresa',
   colab: { passo: 'login', dia: 0, hora: '', lendo: 0, envio: null },
   med: { aba: 'fila', caso: null, filtroEmp: 'todas', filtroSit: 'todas' },
-  rh: { aba: 'casos', busca: '', unidade: 'todas', tipo: 'todos', sit: 'todas', periodo: '6', dashUn: 'todas', importado: false, buscaCol: '' },
+  rh: { aba: 'casos', busca: '', unidade: 'todas', tipo: 'todos', sit: 'todas', per: { modo: 'meses', meses: [...OP_MESES], de: OP_DE, ate: OP_ATE }, dashUn: 'todas', importado: false, buscaCol: '' },
   adm: { aba: 'bloqueados', desbloqueados: [], verificado: false },
   casos: CASOS_BASE.map((c) => ({ ...c })),
   rascunho: {},
@@ -660,44 +676,106 @@ const FAIXAS = [['1 dia', 0.38], ['2 a 3 dias', 0.34], ['4 a 7 dias', 0.17], ['8
 
 const hb = (rotulo, v, max, txt, neutra = false) => `<li><span>${esc(rotulo)}</span><span class="trilha"><i class="${neutra ? 'neutra' : ''}" data-st="--v:${Math.max(1, (v / max) * 100).toFixed(1)}%"></i></span><b>${txt}</b></li>`;
 
+/**
+ * Dias do mês de operação `i` dentro do período escolhido (0 se fora). Meses da linha de base
+ * não entram no filtro.
+ * @param {number} i  Índice em MESES (8 a 11).
+ * @returns {number}
+ */
+const diasNoPeriodo = (i) => {
+  const p = S.rh.per;
+  const [a, b] = OP_LIMITES[i - INICIO_OP];
+  if (p.modo === 'meses') return p.meses.includes(i) ? diasEntre(a, b) : 0;
+  const de = p.de > a ? p.de : a;
+  const ate = p.ate < b ? p.ate : b;
+  return de <= ate ? diasEntre(de, ate) : 0;
+};
+
+/**
+ * Fração do mês que entra no período (1 na linha de base). Os dados fictícios são mensais, então
+ * um recorte de datas leva a parte proporcional do mês.
+ * @param {number} i
+ * @returns {number}
+ */
+const pesoMes = (i) => (i < INICIO_OP ? 1 : diasNoPeriodo(i) / diasEntre(...OP_LIMITES[i - INICIO_OP]));
+
+/** @param {string} iso @returns {string} dd/mm/aaaa */
+const isoBr = (iso) => iso.split('-').reverse().join('/');
+
+/**
+ * Datas exibidas no calendário: o recorte escolhido ou, por meses seguidos, do 1º ao último dia.
+ * @returns {{de: string, ate: string}} '' quando os meses escolhidos não são seguidos.
+ */
+const datasDoPeriodo = () => {
+  const p = S.rh.per;
+  if (p.modo === 'datas') return { de: p.de, ate: p.ate };
+  const ini = Math.min(...p.meses);
+  const fim = Math.max(...p.meses);
+  if (fim - ini + 1 !== p.meses.length) return { de: '', ate: '' };
+  return { de: OP_LIMITES[ini - INICIO_OP][0], ate: OP_LIMITES[fim - INICIO_OP][1] };
+};
+
+/** @returns {string} Descrição do período para o rodapé dos filtros. */
+const descricaoPeriodo = () => {
+  const { de, ate } = datasDoPeriodo();
+  const n = OP_MESES.reduce((s, i) => s + diasNoPeriodo(i), 0);
+  const quando = de ? `${isoBr(de)} a ${isoBr(ate)}` : S.rh.per.meses.map((i) => OP_NOMES[i - INICIO_OP]).join(', ');
+  return `${quando} · ${n} dia(s)`;
+};
+
+/**
+ * Limita uma data à operação de 2027; vazia ou inválida vira `padrao`.
+ * @param {string} v
+ * @param {string} padrao
+ * @returns {string}
+ */
+const dataNaOperacao = (v, padrao) => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return padrao;
+  if (v < OP_DE) return OP_DE;
+  return v > OP_ATE ? OP_ATE : v;
+};
+
 const calcDash = () => {
   const e = S.emp;
   const un = S.rh.dashUn;
   const idxU = EMPRESAS[e].unidades.map((u, i) => i).filter((i) => un === 'todas' || EMPRESAS[e].unidades[i] === un);
-  const n = Number(S.rh.periodo);
-  const meses = MESES.map((m, i) => i).slice(-n);
-  const at = (i) => idxU.reduce((s, u) => s + SERIE[e][u][i], 0);
-  const dias = (i) => idxU.reduce((s, u) => s + Math.round(SERIE[e][u][i] * FATOR_DIAS[u]), 0);
+  const meses = OP_MESES.filter((i) => diasNoPeriodo(i) > 0);
+  const bruto = (i) => idxU.reduce((s, u) => s + SERIE[e][u][i], 0);
+  const at = (i) => idxU.reduce((s, u) => s + Math.round(SERIE[e][u][i] * pesoMes(i)), 0);
+  const dias = (i) => idxU.reduce((s, u) => s + Math.round(SERIE[e][u][i] * pesoMes(i) * FATOR_DIAS[u]), 0);
+  const parcial = (i) => i === 11 || pesoMes(i) < 1;
   const ativos = idxU.reduce((s, u) => s + EMPRESAS[e].ativos[u], 0);
   const baseIdx = [2, 3, 4, 5, 6, 7];
-  const baseVals = baseIdx.map(at);
+  const baseVals = baseIdx.map(bruto);
   const media = baseVals.reduce((a, b) => a + b, 0) / baseVals.length;
   const ord = [...baseVals].sort((a, b) => a - b);
   const mediana = (ord[2] + ord[3]) / 2;
-  const opCheios = [8, 9, 10].map(at);
+  const opCheios = [8, 9, 10].map(bruto);
   const mediaOp = opCheios.reduce((a, b) => a + b, 0) / 3;
   const totAt = meses.reduce((s, i) => s + at(i), 0);
   const totDias = meses.reduce((s, i) => s + dias(i), 0);
-  const diasCorridos = meses.reduce((s, i) => s + (i === 11 ? 14 : 30), 0);
-  const opMeses = meses.filter((i) => i >= INICIO_OP);
+  const diasCorridos = meses.reduce((s, i) => s + diasNoPeriodo(i), 0);
+  const opMeses = meses;
   const opAt = opMeses.reduce((s, i) => s + at(i), 0);
   const prop = idxU.reduce((s, u) => s + EMPRESAS[e].ativos[u], 0) / EMPRESAS[e].ativos.reduce((a, b) => a + b, 0);
-  const decl = opMeses.reduce((s, i) => s + Math.round(DECL[e][i - INICIO_OP] * prop), 0);
-  return { e, idxU, meses, at, dias, ativos, media, mediana, mediaOp, totAt, totDias, diasCorridos, opMeses, opAt, decl, prop };
+  const decl = opMeses.reduce((s, i) => s + Math.round(DECL[e][i - INICIO_OP] * prop * pesoMes(i)), 0);
+  return { e, idxU, meses, at, dias, parcial, ativos, media, mediana, mediaOp, totAt, totDias, diasCorridos, opMeses, opAt, decl, prop, baseIdx };
 };
 
+/* A linha de base (jul–dez/26) fica sempre no gráfico, como referência; o período escolhe os meses de operação. */
 const graficoBase = (d) => {
-  const vals = d.meses.map(d.at);
+  const cols = [...d.baseIdx, ...d.meses];
+  const vals = cols.map(d.at);
   const max = Math.max(...vals, d.media) * 1.12;
-  const pos = d.meses.indexOf(INICIO_OP);
+  const pos = cols.indexOf(d.meses[0]);
   return `
     <div class="grafico grafico-ref">
-      ${d.meses.map((i) => `<div class="grupo"><span class="barra ${i < INICIO_OP ? 'barra-neutra' : ''}" data-st="--v:${(d.at(i) / max) * 100}%"><i>${d.at(i)}${i === 11 ? '*' : ''}</i></span></div>`).join('')}
+      ${cols.map((i) => `<div class="grupo"><span class="barra ${i < INICIO_OP ? 'barra-neutra' : ''}" data-st="--v:${(d.at(i) / max) * 100}%"><i>${d.at(i)}${d.parcial(i) ? '*' : ''}</i></span></div>`).join('')}
       <span class="ref" data-st="--v:${(d.media / max) * 100}%"><span>média ${fmt(d.media, 1)}</span></span>
       <span class="ref ref-2 ref-abaixo" data-st="--v:${(d.mediana / max) * 100}%"><span>mediana ${fmt(d.mediana, 1)}</span></span>
-      ${pos > 0 ? `<span class="marco" data-st="--n:${pos};--total:${d.meses.length}"><span>início no produto</span></span>` : ''}
+      ${pos > 0 ? `<span class="marco" data-st="--n:${pos};--total:${cols.length}"><span>${d.meses[0] === INICIO_OP ? 'início no produto' : 'operação'}</span></span>` : ''}
     </div>
-    <div class="meses">${d.meses.map((i) => `<span>${MESES[i]}</span>`).join('')}</div>`;
+    <div class="meses">${cols.map((i) => `<span>${MESES[i]}</span>`).join('')}</div>`;
 };
 
 const rhDashboard = () => {
@@ -707,10 +785,10 @@ const rhDashboard = () => {
   const afastHoje = casosEmp().filter((c) => c.tipo === 'Atestado' && ['13/04/2027', '14/04/2027', '12/04/2027'].includes(c.inicio) && c.dias >= 2);
   const funil = [['Enviou', d.opAt], ['Agendou', Math.round(d.opAt * 0.88)], ['Compareceu', Math.round(d.opAt * 0.79)], ['Parecer emitido', Math.round(d.opAt * 0.76)]];
   const unidades = EMPRESAS[d.e].unidades.map((u, i) => {
-    const a = d.meses.reduce((s, m) => s + SERIE[d.e][i][m], 0);
-    const di = d.meses.reduce((s, m) => s + Math.round(SERIE[d.e][i][m] * FATOR_DIAS[i]), 0);
+    const a = d.meses.reduce((s, m) => s + Math.round(SERIE[d.e][i][m] * pesoMes(m)), 0);
+    const di = d.meses.reduce((s, m) => s + Math.round(SERIE[d.e][i][m] * pesoMes(m) * FATOR_DIAS[i]), 0);
     const tx = (di / (EMPRESAS[d.e].ativos[i] * d.diasCorridos)) * 100;
-    return { u, a, tx, decl: Math.round(d.opMeses.reduce((s, m) => s + DECL[d.e][m - INICIO_OP], 0) * EMPRESAS[d.e].ativos[i] / EMPRESAS[d.e].ativos.reduce((x, y) => x + y, 0)) };
+    return { u, a, tx, decl: Math.round(d.opMeses.reduce((s, m) => s + DECL[d.e][m - INICIO_OP] * pesoMes(m), 0) * EMPRESAS[d.e].ativos[i] / EMPRESAS[d.e].ativos.reduce((x, y) => x + y, 0)) };
   });
   const maxTx = Math.max(...unidades.map((x) => x.tx));
   const recor = d.e === 'koch' ? [['Luana Martins', 'CD Logístico', 3, '41 dias'], ['Mariana Lopes', 'Norte', 3, '55 dias']] : [['Eduardo Lima', 'Centro de Distribuição', 4, '58 dias']];
@@ -718,10 +796,13 @@ const rhDashboard = () => {
   return `
   <section class="cartao">
     <div class="filtros">
-      <fieldset class="campo" data-st="flex:2 1 360px"><legend>Período</legend><div class="segmentado">${[['1', 'Mês atual'], ['3', 'Últimos 3 meses'], ['6', 'Últimos 6 meses'], ['12', 'Últimos 12 meses']].map(([v, t]) => `<label class="opcao"><input type="radio" name="periodo" value="${v}" ${S.rh.periodo === v ? 'checked' : ''}><span>${t}</span></label>`).join('')}</div></fieldset>
+      <fieldset class="campo" data-st="flex:2 1 420px"><legend>Meses de 2027</legend><div class="segmentado">${OP_MESES.map((i, k) => `<label class="opcao"><input type="checkbox" name="per-mes" value="${i}" ${S.rh.per.modo === 'meses' && S.rh.per.meses.includes(i) ? 'checked' : ''}><span>${OP_NOMES[k]}${i === 11 ? '*' : ''}</span></label>`).join('')}</div></fieldset>
+      <div class="campo" data-st="flex:0 1 170px"><label for="d-de">De</label><input type="date" id="d-de" name="per-de" min="${OP_DE}" max="${OP_ATE}" value="${datasDoPeriodo().de}"></div>
+      <div class="campo" data-st="flex:0 1 170px"><label for="d-ate">Até</label><input type="date" id="d-ate" name="per-ate" min="${OP_DE}" max="${OP_ATE}" value="${datasDoPeriodo().ate}"></div>
       <div class="campo"><label for="d-un">Unidade</label><select id="d-un" data-filtro="rh.dashUn"><option value="todas">Todas</option>${EMPRESAS[d.e].unidades.map((u) => `<option ${S.rh.dashUn === u ? 'selected' : ''}>${esc(u)}</option>`).join('')}</select></div>
     </div>
-    <p class="subtitulo">Cenário fictício: linha de base jul–dez/26, operação desde jan/27. abr/27 vai até o dia 14 (*). O navegador calcula tudo na hora a partir da lista da empresa.</p>
+    <p class="apoio"><strong>Período: ${esc(descricaoPeriodo())}</strong></p>
+    <p class="subtitulo">Escolha um ou mais meses, ou um recorte no calendário. Cenário fictício: linha de base jul–dez/26, operação desde jan/27. abr/27 vai até o dia 14 (*). O navegador calcula tudo na hora a partir da lista da empresa.</p>
   </section>
 
   <div class="indicadores">
@@ -766,13 +847,13 @@ const rhDashboard = () => {
     <section class="cartao">
       <div class="pilha" data-st="gap:2px"><h3>Quem emitiu os atestados</h3><span class="subtitulo">Por mês · pelo envio · a MediQuo avalia, mas não emite</span></div>
       <div class="legenda"><span>Outro médico</span><span class="l2">Médico da MediQuo</span><span class="ln">Não identificado</span></div>
-      <ul class="hbarras">${d.opMeses.map((i, k) => { const t = d.at(i); const mq = Math.max(0, Math.round(t * [0.05, 0.07, 0.06, 0.08][k])); const ni = Math.round(t * 0.08); return `<li><span>${MESES[i]}</span><span class="trilha empilhada"><i data-st="--n:${t - mq - ni}"></i><i class="s2" data-st="--n:${mq}"></i><i class="s3" data-st="--n:${ni}"></i></span><b>${t}</b></li>`; }).join('') || '<li>Sem meses de operação no período.</li>'}</ul>
+      <ul class="hbarras">${d.opMeses.map((i) => { const t = d.at(i); const mq = Math.max(0, Math.round(t * [0.05, 0.07, 0.06, 0.08][i - INICIO_OP])); const ni = Math.round(t * 0.08); return `<li><span>${MESES[i]}${d.parcial(i) ? '*' : ''}</span><span class="trilha empilhada"><i data-st="--n:${t - mq - ni}"></i><i class="s2" data-st="--n:${mq}"></i><i class="s3" data-st="--n:${ni}"></i></span><b>${t}</b></li>`; }).join('') || '<li>Sem meses de operação no período.</li>'}</ul>
     </section>
 
     <section class="cartao">
       <div class="pilha" data-st="gap:2px"><h3>Autenticidade dos atestados</h3><span class="subtitulo">Por mês · pelo envio</span></div>
       <div class="legenda"><span>Conferido</span><span class="ln">Não conferido</span><span class="l2">Divergente</span></div>
-      <ul class="hbarras">${d.opMeses.map((i, k) => { const t = d.at(i); const dv = Math.max(1, Math.round(t * 0.05)); const cf = Math.round(t * [0.52, 0.58, 0.63, 0.66][k]); return `<li><span>${MESES[i]}</span><span class="trilha empilhada"><i data-st="--n:${cf}"></i><i class="s3" data-st="--n:${t - cf - dv}"></i><i class="s2" data-st="--n:${dv}"></i></span><b>${t}</b></li>`; }).join('') || '<li>Sem meses de operação no período.</li>'}</ul>
+      <ul class="hbarras">${d.opMeses.map((i) => { const t = d.at(i); const dv = t > 0 ? Math.max(1, Math.round(t * 0.05)) : 0; const cf = Math.min(t - dv, Math.round(t * [0.52, 0.58, 0.63, 0.66][i - INICIO_OP])); return `<li><span>${MESES[i]}${d.parcial(i) ? '*' : ''}</span><span class="trilha empilhada"><i data-st="--n:${cf}"></i><i class="s3" data-st="--n:${t - cf - dv}"></i><i class="s2" data-st="--n:${dv}"></i></span><b>${t}</b></li>`; }).join('') || '<li>Sem meses de operação no período.</li>'}</ul>
     </section>
 
     <section class="cartao">
@@ -958,7 +1039,23 @@ document.addEventListener('change', (ev) => {
   if (t.id === 'sel-vis') { S.visual = t.value; render(); return; }
   if (t.name === 'dia') { S.colab.dia = Number(t.value); if (ocupado(S.colab.dia, S.colab.hora)) S.colab.hora = ''; render(); return; }
   if (t.name === 'hora') { S.colab.hora = t.value; render(); return; }
-  if (t.name === 'periodo') { S.rh.periodo = t.value; render(); return; }
+  if (t.name === 'per-mes') {
+    const p = S.rh.per;
+    const i = Number(t.value);
+    const atuais = p.modo === 'meses' ? p.meses : [];
+    const meses = t.checked ? [...atuais, i] : atuais.filter((m) => m !== i);
+    if (meses.length) S.rh.per = { modo: 'meses', meses: [...new Set(meses)].sort((a, b) => a - b), de: OP_DE, ate: OP_ATE };
+    render();
+    return;
+  }
+  if (t.name === 'per-de' || t.name === 'per-ate') {
+    let de = dataNaOperacao(document.getElementById('d-de').value, OP_DE);
+    let ate = dataNaOperacao(document.getElementById('d-ate').value, OP_ATE);
+    if (de > ate) { if (t.name === 'per-de') ate = de; else de = ate; }
+    S.rh.per = { modo: 'datas', meses: [], de, ate };
+    render();
+    return;
+  }
   if (t.name === 'vis') { S.visual = t.value; render(); toast('Aparência salva'); return; }
   if (t.tagName === 'SELECT' && t.dataset.filtro) { const [g, k] = t.dataset.filtro.split('.'); S[g][k] = t.value; render(); }
 });
