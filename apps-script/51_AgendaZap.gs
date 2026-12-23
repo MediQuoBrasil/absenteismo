@@ -163,6 +163,9 @@ const classificarRespostaAz = (status, json) => {
     return { resultado: RESULTADOS_AZ.SUCESSO, motivo: '' };
   }
   if (statusTransitorio(status)) return { resultado: RESULTADOS_AZ.TRANSITORIO, motivo: `HTTP ${status}` };
+  // Incremento 8: token recusado é problema do sistema, nunca do cadastro da pessoa: a agenda fica
+  // "indisponível" (caso preservado, falha no log), e não "conflito de cadastro".
+  if (status === 401 || status === 403) return { resultado: RESULTADOS_AZ.TRANSITORIO, motivo: `HTTP ${status}: acesso ao AgendaZap recusado (confira o token)` };
   const mensagem = mensagemAz(json);
   if (/cpf\s+j[aá]\s+(est[aá]\s+)?cadastrad/i.test(mensagem)) {
     return { resultado: RESULTADOS_AZ.CPF_REPETIDO, motivo: `HTTP ${status}: ${mensagem}` };

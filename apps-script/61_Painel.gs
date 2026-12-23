@@ -34,6 +34,9 @@
  */
 const PAINEL = Object.freeze({
   MESES_PADRAO: 12,
+  // Incremento 8: a lista padrão começa 60 dias antes dos 12 meses, para as janelas de recorrência e
+  // INSS do período mais antigo (que podem começar antes dele) não ficarem sem os casos do começo.
+  FOLGA_JANELA_DIAS: 60,
   PREFIXO_LISTA: 'lista:',
   PREFIXO_VERSAO: 'lista:ver:',
   VERSAO_LISTA: 2,
@@ -205,7 +208,8 @@ const montarListaDaEmpresa = (config, empresa, d, agora, desde) => {
 };
 
 /**
- * Início da janela padrão (12 meses antes de hoje, à meia-noite local).
+ * Início da janela padrão: o primeiro dia do mês de 12 meses atrás, menos 60 dias de folga para as
+ * janelas de recorrência e INSS (à meia-noite local).
  * @param {number} agora
  * @returns {number}
  */
@@ -214,7 +218,7 @@ const desdePadrao = (agora) => {
   const ano = Number(hoje.slice(0, 4));
   const mes = Number(hoje.slice(5, 7));
   const alvo = mes > PAINEL.MESES_PADRAO ? `${ano}-${String(mes - PAINEL.MESES_PADRAO).padStart(2, '0')}` : `${ano - 1}-${String(mes).padStart(2, '0')}`;
-  return instanteDaDataHora(`${alvo}-01 00:00`);
+  return instanteDaDataHora(`${somarDiasIso(`${alvo}-01`, -PAINEL.FOLGA_JANELA_DIAS)} 00:00`);
 };
 
 /* ───────────────────────── Leitura ───────────────────────── */

@@ -12,6 +12,8 @@
  * verificação. Incremento 5: leitura do atestado, tipo, autenticidade e Médicos MediQuo, em
  * 95_TestesLeitura.gs (chamadas daqui). Incremento 6: frente da médica e parecer, em 96_TestesMedica.gs.
  * Incremento 7: painel do RH e do admin, avisos e linha de base, em 97_TestesPainel.gs.
+ * Incremento 8: critérios de aceite da seção 15 (isolamento pelas próprias ações, sobre planilhas em
+ * memória; horário dos lembretes; retenção; modo teste; virada para produção), em 98_TestesAceite.gs.
  *
  * Como rodar: no editor, selecione `testarTudo` e clique em Executar. O registro mostra cada falha
  * e o resumo; se algo falhar, a execução termina com erro (vermelha em "Execuções").
@@ -808,7 +810,7 @@ const testesTemas = () => {
       const { temas } = configTeste();
       afirmarIgual(lerEmpresasConfig(linhas(''), temas).empresas['empresa-a'].aparencia, 'mediquo', 'vazia');
       afirmarIgual(lerEmpresasConfig(linhas('EMPRESA'), temas).empresas['empresa-a'].aparencia, 'empresa', 'maiúscula');
-      const fora = lerEmpresasConfig(linhas('koch'), temas);
+      const fora = lerEmpresasConfig(linhas('outra-marca'), temas);
       afirmarIgual(`${fora.empresas['empresa-a'].aparencia}|${fora.avisos.length}`, 'mediquo|1', 'fora');
       afirmarIgual(APARENCIAS.join(), 'empresa,mediquo', 'só duas opções');
     }],
@@ -910,8 +912,8 @@ const testesSessao = () => {
       afirmarIgual(sessaoNoPrazo(admin, t0 + (12 * HORA_MS)), false, 'admin com 12 h');
     }],
     ['Cache compacto, ida e volta', () => {
-      const volta = sessaoDoCache(sessaoParaCache(rh), rh.hash);
-      afirmarIgual(JSON.stringify(volta), JSON.stringify(rh), 'igual');
+      const volta = sessaoDoCache(sessaoParaCache({ ...rh, modo: 'p' }), rh.hash);
+      afirmarIgual(JSON.stringify(volta), JSON.stringify({ ...rh, modo: 'p' }), 'igual');
       afirmarIgual(sessaoDoCache('{', rh.hash), null, 'ilegível');
       afirmarIgual(SESSAO.TTL_S < SESSAO.TTL_ENCERRADA_S, true, 'marca de encerrada dura mais');
     }],
@@ -1921,7 +1923,7 @@ const executarTestes = () => {
     ...testesUnidades(), ...testesCadastroRegras(), ...testesImportacao(), ...testesCadastroManual(),
     ...testesCasos(), ...testesAgendaColaborador(), ...testesEnvio(), ...testesReconciliacao(), ...testesConfigIncremento3(),
     ...testesSuporteEHttpColaborador(), ...testesAlertas(), ...testesPlanoLembretes(), ...testesFilaLembretes(),
-    ...testesIncremento5(), ...testesIncremento6(), ...testesIncremento7(),
+    ...testesIncremento5(), ...testesIncremento6(), ...testesIncremento7(), ...testesIncremento8(),
   ];
   const falhas = resultados.filter((r) => !r.ok);
   return { resultados, falhas, resumo: `${resultados.length - falhas.length}/${resultados.length} testes passaram` };

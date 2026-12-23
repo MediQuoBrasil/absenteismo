@@ -304,7 +304,7 @@ const testesPainelMedica = () => {
       afirmarIgual(caso('k3').lembretes, 4, 'lembretes');
       afirmarIgual(caso('k3').ultimoAgendamento, 'FALTOU', 'faltou');
       afirmarIgual(montarListaDaEmpresa(config, 'empresa-a', dados, T_INC6, null).casos.find((c) => c.id === 'k0').parecer.versao, 2, 'todos: parecer vigente');
-      afirmarIgual(desdePadrao(T_INC6), instanteDaDataHora('2026-01-01 00:00'), 'desde');
+      afirmarIgual(desdePadrao(T_INC6), instanteDaDataHora('2025-11-02 00:00'), 'desde (12 meses + 60 dias de folga)');
     }],
     ['Consulta, valores lidos e "Emitido por médico da MediQuo?" pela correção', () => {
       const k1 = caso('k1');

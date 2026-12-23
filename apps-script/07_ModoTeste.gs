@@ -32,6 +32,23 @@ const idsDoModo = (config) => (config.teste.ativo
   });
 
 /**
+ * Marca curta do modo ativo, guardada junto do que vai para o cache e depende das planilhas do modo
+ * (sessão): ligar ou desligar o modo teste não deixa valer, por até 6 h, o que foi lido no outro modo.
+ * @param {ConfigSistema} config
+ * @returns {'t'|'p'}
+ */
+const modoDaConfig = (config) => (config.teste.ativo ? 't' : 'p');
+
+/**
+ * Nome de uma Script Property que guarda estado de um modo só (Incremento 8): no modo teste ganha
+ * `_TESTE`, para o fechamento do dia de lembretes de um modo não pular o do outro no dia da troca.
+ * @param {ConfigSistema} config
+ * @param {string} nome
+ * @returns {string}
+ */
+const propriedadeDoModo = (config, nome) => (config.teste.ativo ? `${nome}_TESTE` : nome);
+
+/**
  * ID da planilha de logs de um ano, no modo ativo.
  * @param {ConfigSistema} config
  * @param {number} ano

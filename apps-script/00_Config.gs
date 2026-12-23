@@ -116,7 +116,7 @@ const PADROES_CONFIG = Object.freeze({
  * Caminhos que já existem no site e não podem virar código de endereço (D28).
  * @readonly
  */
-const ENDERECOS_RESERVADOS = Object.freeze(['assets', 'teste', 'saude', 'admin', 'api', 'index']);
+const ENDERECOS_RESERVADOS = Object.freeze(['assets', 'teste', 'saude', 'admin', 'api', 'index', 'demo']);
 
 /**
  * Normaliza o código de endereço: sem espaços nas pontas, minúsculas e sem barras nas pontas.

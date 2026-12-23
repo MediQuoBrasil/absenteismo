@@ -21,6 +21,7 @@ function onOpen() {
     .addItem('Rodar testes', 'menuRodarTestes')
     .addItem('Verificar sistema', 'menuVerificarSistema')
     .addItem('Diagnosticar integrações', 'menuDiagnosticarIntegracoes')
+    .addItem('Conferir virada para produção', 'menuConferirProducao')
     .addSeparator()
     .addItem('Desbloquear CPF…', 'menuDesbloquearCpf')
     .addItem('Encerrar sessões…', 'menuEncerrarSessoes')
@@ -119,6 +120,13 @@ function menuVerificarSistema() {
   const { linhas, temErro } = verificarSistemaComResultado();
   registrarUsoDoMenu('Verificar sistema', temErro ? 'com ❌' : 'sem ❌');
   alertarLinhas('Verificar sistema', linhas);
+}
+
+/** @returns {void} */
+function menuConferirProducao() {
+  const { linhas, pronto } = conferirProducaoComResultado();
+  registrarUsoDoMenu('Conferir virada para produção', pronto ? 'Pronto' : 'Pendente');
+  alertarLinhas('Virada para produção', linhas);
 }
 
 /** @returns {void} */

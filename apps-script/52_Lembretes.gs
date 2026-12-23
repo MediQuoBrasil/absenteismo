@@ -565,6 +565,19 @@ const diasParaFechar = (ultimoFechado, janela, agora) => {
   return dias;
 };
 
+/**
+ * O lembrete já não pode sair (pura): é de outro dia (fila de ontem que sobrou, gatilho atrasado na
+ * virada do dia) ou o momento chegou ao fim da janela (12:00 em ponto já não sai).
+ * @param {ConfigSistema} config
+ * @param {ItemFila} item
+ * @param {number} momento
+ * @returns {boolean}
+ */
+const lembreteForaDoHorario = (config, item, momento) => {
+  const janela = janelaDoDia(config, momento);
+  return item.dia !== janela.dia || momento >= janela.fim;
+};
+
 /* ───────────────────────── Envio ───────────────────────── */
 
 /**
@@ -724,10 +737,9 @@ const processarLembrete = (item, memoria, momento) => {
   let final;
   try {
     config = obterConfig();
-    const janela = janelaDoDia(config, momento);
     if (config.pausas.lembretes) {
       final = { ...item, situacao: SITUACOES_FILA.PENDENTE };
-    } else if (item.dia !== janela.dia || momento >= janela.fim) {
+    } else if (lembreteForaDoHorario(config, item, momento)) {
       final = { ...item, situacao: SITUACOES_FILA.NAO_ENVIADO, ultimoErro: `não saiu até ${textoDaHora(config.lembrete.fim)}` };
     } else {
       const conferido = conferirAntesDoLembrete(config, item);
@@ -781,10 +793,11 @@ const processarLembretes = (agora) => {
   props.setProperty(LEMBRETES.PROP_ULTIMA_EXECUCAO, String(agora));
   const janela = janelaDoDia(config, agora);
   const resumo = { dia: janela.dia };
-  const fechar = diasParaFechar(String(props.getProperty(LEMBRETES.PROP_DIA_FECHADO) || ''), janela, agora);
+  const propDiaFechado = propriedadeDoModo(config, LEMBRETES.PROP_DIA_FECHADO);
+  const fechar = diasParaFechar(String(props.getProperty(propDiaFechado) || ''), janela, agora);
   if (fechar.length > 0) {
     resumo.fechados = fechar.map((dia) => fecharDiaDeLembretes(config, dia, agora));
-    props.setProperty(LEMBRETES.PROP_DIA_FECHADO, fechar[fechar.length - 1]);
+    props.setProperty(propDiaFechado, fechar[fechar.length - 1]);
   }
   if (config.pausas.lembretes) return { ...resumo, pausado: true };
   if (agora < janela.inicio || agora >= janela.fim) return { ...resumo, foraDaJanela: true };

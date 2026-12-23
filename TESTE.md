@@ -11,7 +11,8 @@ Cada incremento acrescenta casos às suítes e atualiza a contagem esperada abai
 | 4 · Lembretes | ✅ 171/171 | ✅ 56/56 (sem casos novos: os lembretes são só do servidor) |
 | 5 · Leitura do atestado, tipo e autenticidade | ✅ 200/200 | ✅ 70/70 |
 | 6 · Frente da médica e parecer em PDF | ✅ 222/222 | ✅ 83/83 |
-| 7 · RH e admin: casos, colaboradores, pareceres, avisos, dashboard e linha de base | **✅ 237/237** | **✅ 103/103** |
+| 7 · RH e admin: casos, colaboradores, pareceres, avisos, dashboard e linha de base | ✅ 237/237 | ✅ 103/103 |
+| 8 · Segurança, casos de borda, modo teste completo e virada para produção | **✅ 257/257** | **✅ 106/106** |
 
 ---
 
@@ -105,13 +106,13 @@ Dados de teste: use o **modo teste** (`teste.ativo = sim`), para as sessões, bl
 
 ### 1.2 Preparar os dados de teste
 
-1. **Temas:** cole as linhas de tema da Koch e da UnidaSul (estão no projeto do Claude, fora do GitHub) e o ID da logo de cada uma no Drive (`CONFIGURACAO.md`, passo 6).
+1. **Temas:** cole as linhas de tema de cada empresa (estão no projeto do Claude, fora do GitHub) e o ID da logo de cada uma no Drive (`CONFIGURACAO.md`, passo 6).
 2. **Acessos:** uma linha para você como **ADMIN**, uma como **MEDICA** e uma como **RH** da primeira empresa (pode ser o mesmo CPF nas três; o papel muda a linha). Sem código por enquanto.
 3. **Colaboradores** (só até o Incremento 2, que traz o cadastro): na planilha **[TESTE] Absenteísmo · Estado**, aba **Colaboradores**, uma linha por pessoa de teste:
 
 | ID | Empresa | CPF | Nome | Nascimento | Telefone | Unidade | Ativo |
 |---|---|---|---|---|---|---|---|
-| `t1` | ID da empresa (ex.: `koch`) | CPF de teste, 11 números | Nome | `dd/mm/aaaa` | `34900000001` | qualquer | `sim` |
+| `t1` | ID da empresa (ex.: `empresa-a`) | CPF de teste, 11 números | Nome | `dd/mm/aaaa` | `34900000001` | qualquer | `sim` |
 
 4. Menu **Recarregar configuração**: deve dizer "Configuração válida" sem ⚠️ (se aparecer ⚠️, a mensagem diz a linha e o problema).
 
@@ -416,7 +417,7 @@ Use o **modo teste**, com os casos que sobraram do Incremento 6 (ou envie dois o
 ### 7.2 Preparar a linha de base e o início no produto
 
 1. Aba **Unidades** da configuração: preencha **Início no produto** das unidades de teste (ex.: `01/12/2026`).
-2. Aba **LinhaBase**: alguns meses antes da entrada, por unidade (ex.: `koch · Centro · mes · 2026-06 · 19`; seis linhas por unidade bastam). Ou, depois do passo 7.4-1, pela tela do admin.
+2. Aba **LinhaBase**: alguns meses antes da entrada, por unidade (ex.: `empresa-a · Centro · mes · 2026-06 · 19`; seis linhas por unidade bastam). Ou, depois do passo 7.4-1, pela tela do admin.
 3. **Recarregar configuração**. O **Verificar sistema** mostra ⚠️ para linha errada (unidade fora da aba Unidades, período fora do formato, número inválido, período repetido), com o número da linha.
 
 ### 7.3 Roteiro do RH (computador)
@@ -448,6 +449,59 @@ Use o **modo teste**, com os casos que sobraram do Incremento 6 (ou envie dois o
 
 1. Remova pela tela do admin os períodos de linha de base de teste, se não forem os reais.
 2. `teste.ativo = nao` e **Recarregar configuração**, quando terminar.
+
+## Incremento 8 · Segurança, casos de borda, modo teste completo e virada para produção
+
+Use o **modo teste** até o passo 8.5. O que dá para conferir sem Google, AgendaZap e navegador já está nas suítes novas: **"Incremento 8: isolamento entre empresas (15)"**, **"horário dos lembretes (15)"**, **"casos de borda da agenda (15)"** e **"retenção, linguagem e produção (15)"** no `testarTudo()`, e **"Código publicado: DOM seguro e armazenamento (11, 15)"** na `/teste/`. O roteiro abaixo cobre o resto da seção 15 do prompt.
+
+### 8.1 Atualizar
+
+| # | O que fazer | Esperado |
+|---|---|---|
+| 1 | Criar os **2 arquivos novos** (`85_Producao`, `98_TestesAceite`) e substituir o conteúdo dos **12 alterados** (`00_Config`, `07_ModoTeste`, `13_Sessao`, `51_AgendaZap`, `52_Lembretes`, `54_Reconciliacao`, `61_Painel`, `81_Menu`, `83_Verificacao`, `84_Versao`, `90_Testes`, `96_TestesMedica`) | São 55 `.gs` |
+| 2 | Recarregar a planilha de configuração (F5) e usar o menu **Absenteísmo → Atualizar sistema** | Testes **✅ 257/257** e **✅ Sistema atualizado (versão 1.0.0)**. O menu ganhou **Conferir virada para produção** |
+| 3 | **Implantar → Gerenciar implantações → ✏️ → Nova versão** | — |
+| 4 | Menu **Verificar sistema** | Nenhum ❌; **✅ Versão 1.0.0**; os 55 arquivos presentes |
+| 5 | Abrir `https://{endereço da Vercel}/teste/` | **✅ 106/106** e "Frontend 1.0.0". A suíte nova lê o código das três páginas pelo próprio site |
+
+As sessões abertas continuam valendo (na primeira chamada depois da atualização, cada uma é relida da planilha uma vez).
+
+### 8.2 Isolamento e respostas da API (computador, com as ferramentas do navegador)
+
+| # | O que fazer | Esperado (aceite) |
+|---|---|---|
+| 1 | Entrar como RH da empresa A. Em **Rede**, copiar como `fetch` a chamada `gestao.arquivo` de um atestado e, no **Console**, repetir trocando `caso` pelo ID de um caso da empresa B (veja na aba Casos do Estado) e depois por `k0000000000000ff` | As duas respostas iguais: `NAO_ENCONTRADO`, "Registro não encontrado." |
+| 2 | Repetir com `gestao.painel` trocando `dados` por `{"empresa":"{id da B}"}` | Volta só a empresa A |
+| 3 | Com o token do RH da A, repetir uma chamada trocando `endereco` pelo código do RH ou do colaborador da B | `SESSAO_INVALIDA` (o mesmo de token desconhecido) |
+| 4 | Entrar como colaborador e olhar as respostas de `colab.estado`, `colab.enviarPdf` e `colab.registrarLeitura` | Nenhuma traz CID, dias, leitura, ID de arquivo, SHA-256 ou parecer |
+| 5 | Ver o código-fonte de `/`, `/saude/`, `/admin/` e dos `.js` em **Fontes** | Nenhum nome, logo ou cor de empresa: o tema chega pela API só no endereço da própria empresa |
+
+### 8.3 Casos de borda da agenda (modo teste, celulares da lista)
+
+| # | O que fazer | Esperado (aceite) |
+|---|---|---|
+| 1 | Dois colaboradores de teste (podem ser de empresas diferentes), cada um num celular, escolhem **o mesmo horário** e tocam em **Confirmar** quase juntos | Só um consegue; o outro vê "Este horário não está mais livre. Escolha outro." com os horários atualizados |
+| 2 | Com a agenda aberta, troque `AGENDAZAP_TOKEN` por um valor errado (Propriedades do script) e tente agendar | Mensagem "A agenda está indisponível no momento. Seu atestado está guardado…" com o código; o caso continua "falta agendar". **Volte o token certo** |
+| 3 | Cancele uma consulta de teste direto no AgendaZap | Em até 10 min o caso volta a "falta agendar" e a agenda reaparece para o colaborador (`rastrearCaso` mostra "Reconciliação: cancelado por fora") |
+| 4 | Remarque e, no AgendaZap, confira os dois horários | O novo fica ativo e o antigo cancelado (`R`); se o cancelamento falhar, ⚠️ "Cancelamentos pendentes" no Verificar, e a reconciliação libera o horário em minutos |
+
+### 8.4 Modo teste completo
+
+| # | O que fazer | Esperado |
+|---|---|---|
+| 1 | Com o modo teste ligado, abrir qualquer frente | Faixa "Modo teste" no topo |
+| 2 | Agendamento real (de outra pessoa) na agenda da médica, com o modo teste ligado | A reconciliação o ignora: nenhum aviso "Agendamento feito por fora" nas planilhas de teste |
+| 3 | Entrar como RH com o modo teste ligado; depois `teste.ativo = nao` e **Recarregar configuração**; recarregar a página do RH | A sessão do teste não vale em produção: volta ao login. (O contrário também vale) |
+| 4 | Lembretes de manhã com o modo teste ligado e, no mesmo dia, troca para produção | O fechamento do dia (resumo e "não enviado") acontece nos dois modos, cada um com o seu |
+| 5 | `testarIntegracoes()` no editor (`TESTE.md` 0.3) | Cria, remarca e cancela na agenda real só com os telefones de teste e termina sem nada pendente |
+
+### 8.5 Virada para produção
+
+Siga o passo 11 do `CONFIGURACAO.md`. O critério de pronto é o menu **Conferir virada para produção** terminar em **✅ Pronto para produção** (os ⚠️ são para conferir, não barram).
+
+### 8.6 Horário dos lembretes (só observar, num dia de operação)
+
+No dia seguinte a um envio sem agendamento, em **Execuções**, o resumo de `gatilhoLembretes`: nada sai antes das 09:00 nem a partir das 12:00 (às 12:00 em ponto o que sobrou vira "não enviado"); um gatilho atrasado depois do meio-dia só fecha o dia; um item de ontem nunca sai hoje. Na aba Fila, uma linha por pessoa por dia.
 
 ## Se algo não sair como esperado
 

@@ -43,6 +43,8 @@ const SESSAO = Object.freeze({
  * @property {string} nome          '' quando ainda não resolvido (sessão lida da planilha).
  * @property {number} criadaEm      ms.
  * @property {number|null} expiraEm ms; `null` = não expira (colaborador).
+ * @property {string} [modo]       Modo em que foi lida ou criada (`t`/`p`, `modoDaConfig`); no cache,
+ *   sessão de outro modo vale como ausente e é procurada na aba Sessoes do modo atual (Incremento 8).
  */
 
 /**
@@ -83,7 +85,7 @@ const sessaoNoPrazo = (sessao, instante) => sessao.expiraEm === null || instante
  * @returns {string}
  */
 const sessaoParaCache = (sessao) => JSON.stringify({
-  e: sessao.empresa, p: sessao.papel, i: sessao.pessoa, n: sessao.nome, c: sessao.criadaEm, x: sessao.expiraEm,
+  e: sessao.empresa, p: sessao.papel, i: sessao.pessoa, n: sessao.nome, c: sessao.criadaEm, x: sessao.expiraEm, m: sessao.modo || '',
 });
 
 /**
@@ -95,7 +97,7 @@ const sessaoDoCache = (texto, hash) => {
   try {
     const s = JSON.parse(texto);
     return {
-      hash, empresa: s.e, papel: s.p, pessoa: s.i, nome: s.n || '', criadaEm: s.c, expiraEm: s.x ?? null,
+      hash, empresa: s.e, papel: s.p, pessoa: s.i, nome: s.n || '', criadaEm: s.c, expiraEm: s.x ?? null, modo: s.m || '',
     };
   } catch (erro) {
     return null;
@@ -158,7 +160,7 @@ const ESCOPO_SESSOES = Object.freeze({ empresa: '*' });
 const criarSessao = (config, dados, instante) => {
   const token = tokenAleatorioHex();
   const sessao = {
-    ...dados, hash: sha256Hex(token), criadaEm: instante, expiraEm: expiracaoDaSessao(dados.papel, instante),
+    ...dados, hash: sha256Hex(token), criadaEm: instante, expiraEm: expiracaoDaSessao(dados.papel, instante), modo: modoDaConfig(config),
   };
   anexarLinhaAtomicaComEscopo(config, ABAS_ESTADO.SESSOES, { empresa: sessao.empresa }, [
     sessao.hash, sessao.empresa, sessao.papel, sessao.pessoa, new Date(instante), celulaData(sessao.expiraEm), '', '', '',
@@ -184,7 +186,9 @@ const lerSessao = (config, token, instante) => {
   const chaveEncerrada = `${SESSAO.PREFIXO_ENCERRADA}${hash}`;
   const lidos = cacheLerVarios([chave, chaveEncerrada]);
   if (lidos[chaveEncerrada] !== undefined) throw new ErroApp(CODIGOS_ERRO.SESSAO_INVALIDA, 'sessão encerrada');
-  let sessao = lidos[chave] === undefined ? null : sessaoDoCache(lidos[chave], hash);
+  const modo = modoDaConfig(config);
+  const doCache = lidos[chave] === undefined ? null : sessaoDoCache(lidos[chave], hash);
+  let sessao = doCache !== null && doCache.modo === modo ? doCache : null;
   if (sessao === null) {
     const achada = buscarPorChaveComEscopo(config, ABAS_ESTADO.SESSOES, ESCOPO_SESSOES, hash);
     if (achada === null) throw new ErroApp(CODIGOS_ERRO.SESSAO_INVALIDA, 'sessão inexistente');
@@ -193,7 +197,7 @@ const lerSessao = (config, token, instante) => {
       cacheGravarVarios({ [chaveEncerrada]: '1' }, SESSAO.TTL_ENCERRADA_S);
       throw new ErroApp(CODIGOS_ERRO.SESSAO_INVALIDA, 'sessão encerrada (planilha)');
     }
-    sessao = daPlanilha;
+    sessao = { ...daPlanilha, modo };
     cacheGravarVarios({ [chave]: sessaoParaCache(sessao) }, SESSAO.TTL_S);
   }
   if (!sessaoNoPrazo(sessao, instante)) throw new ErroApp(CODIGOS_ERRO.SESSAO_INVALIDA, 'sessão vencida');

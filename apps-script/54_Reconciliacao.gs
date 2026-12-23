@@ -92,6 +92,18 @@ const agendamentoAzDaLista = (item, empresa) => ({
 });
 
 /**
+ * No modo teste, só os agendamentos dos telefones de `teste.telefones` entram na reconciliação: os
+ * reais da agenda da médica não viram "feito por fora" nem são adotados nas planilhas de teste
+ * (Incremento 8). Em produção, todos entram (pura).
+ * @param {ConfigSistema} config
+ * @param {AgendamentoAz[]} deles
+ * @returns {AgendamentoAz[]}
+ */
+const consultasDoModo = (config, deles) => (config.teste.ativo
+  ? deles.filter((d) => telefonePermitidoNoModo(config, d.telefone.replace(/^55(?=\d{11}$)/, '')))
+  : deles);
+
+/**
  * Decide o que a reconciliação muda (pura).
  * @param {EntradaReconciliacao} e
  * @returns {AcaoReconciliacao[]}
@@ -324,7 +336,9 @@ const reconciliar = (agora) => {
   const ctx = { cid: Utilities.getUuid().toLowerCase(), instante: agora };
   const cancelamentos = repetirCancelamentosPendentes(config, ctx);
   const janela = { de: agora - RECONCILIACAO.ANTES_MS, ate: agora + ((config.agenda.janelaDias + 1) * 24 * HORA_MS) };
-  const { deles, semLista } = listarConsultasAz(config, janela);
+  const listadas = listarConsultasAz(config, janela);
+  const deles = consultasDoModo(config, listadas.deles);
+  const { semLista } = listadas;
   const { acoes, afetados, eventos } = aplicarReconciliacao(config, deles, janela, ctx);
   afetados.forEach(({ empresa, colaborador }) => invalidarCachesDoCaso(empresa, [colaborador]));
   if (afetados.length > 0) {

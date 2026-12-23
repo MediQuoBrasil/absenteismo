@@ -110,7 +110,7 @@ Uma linha por tema de empresa. O tema MediQuo é o do site e não entra aqui.
 
 | Coluna | O que vai |
 |---|---|
-| ID | minúsculas, sem espaço (ex.: `koch`). É o que vai na coluna **Tema** da aba Empresas |
+| ID | minúsculas, sem espaço (ex.: `empresa-a`). É o que vai na coluna **Tema** da aba Empresas |
 | Nome | só para você reconhecer |
 | Tokens (JSON) | a linha de tokens que mando à parte (uma célula, um JSON só). Todos os tokens precisam estar lá; valor fora do formato faz a empresa ficar em MediQuo |
 | ID da logo no Drive | suba a logo recortada (PNG, JPG, WebP ou SVG, **até 64 KB**) no Drive **desta conta**, botão direito → Compartilhar → Copiar link; o ID é o trecho entre `/d/` e `/view`. Não precisa compartilhar com ninguém |
@@ -248,7 +248,7 @@ Menu **Absenteísmo → Atualizar sistema** (ou `atualizarSistema` no editor). F
 | ⚠️ Fila de lembretes de hoje: … na fila (vagas para N até 12:00) | Mais lembretes que vagas: saem primeiro os que esperam há mais tempo; o resto vira "não enviado" e volta amanhã |
 | ⚠️ Fila de lembretes: N item(ns) de dias anteriores sem fechamento | O gatilho ficou parado no fim daquele dia. Rode `instalarSistema` e espere um minuto: o fechamento é refeito (até 7 dias para trás) |
 
-**Menu da planilha** (além de Atualizar, Recarregar, Rodar testes, Verificar e Diagnosticar): **Desbloquear CPF…** (os dois escopos, colaborador e equipe) e **Encerrar sessões…** (pelo ID da empresa ou pelo CPF de uma pessoa). Cada uso fica no log de Eventos com o seu e-mail.
+**Menu da planilha** (além de Atualizar, Recarregar, Rodar testes, Verificar e Diagnosticar): **Conferir virada para produção** (passo 11), **Desbloquear CPF…** (os dois escopos, colaborador e equipe) e **Encerrar sessões…** (pelo ID da empresa ou pelo CPF de uma pessoa). Cada uso fica no log de Eventos com o seu e-mail.
 
 **Rastrear um caso** (suporte, no editor): abra o arquivo `92_Suporte`, preencha no topo `cpf` (do colaborador) **ou** `codigo` (os 8 caracteres que a tela mostrou no erro), salve, escolha **`rastrearCaso`** e **Executar**. O Registro de execução mostra a linha do tempo: casos, histórico, agendamentos, sessões, eventos, integrações e falhas, sem CID nem dado lido do atestado. Apague o valor depois.
 
@@ -272,7 +272,7 @@ Sem variáveis de ambiente nem segredos na Vercel.
 | `planilha.logs_id.{ano}`, `planilha.logs_teste_id.{ano}` | criada pela instalação e pelo gatilho diário (em dezembro, a do ano seguinte) | Planilhas de logs por ano |
 | `drive.raiz_id`, `drive.raiz_teste_id` | criada pela instalação | Pastas de arquivos |
 | `webapp.url` | vazio | URL `/exec` publicada, para conferir a versão |
-| `teste.ativo` | `nao` | `sim` troca para as planilhas e a pasta de teste; WhatsApp e consultas só para `teste.telefones` |
+| `teste.ativo` | `nao` | `sim` troca para as planilhas e a pasta de teste; WhatsApp e consultas só para `teste.telefones`. Desde o Incremento 8: a sessão aberta num modo não vale no outro, a reconciliação do modo teste só olha os agendamentos dos telefones de teste, e o fechamento do dia dos lembretes é separado por modo |
 | `teste.telefones` | vazio | Celulares do teste, com DDD, separados por `;` (obrigatório com o teste ligado) |
 | `pausa.lembretes`, `pausa.reconciliacao` | `nao` | `sim` pausa na hora, sem apagar gatilho (também pelo menu) |
 | `agenda.antecedencia_minutos`, `agenda.janela_dias` | `60`, `7` | Horários oferecidos: de 1 h a 7 dias à frente |
@@ -297,7 +297,7 @@ Registrados aqui para que fiquem visíveis a quem opera o sistema.
 - **Leitura no celular do colaborador (Incremento 5):** o pdf.js (~1 MB) é baixado quando a tela de envio aparece; o Tesseract (~10 MB, guardado pelo navegador) só quando uma página não tem texto digital. Em 4G fraco, a leitura rápida pode não terminar em 2 s: o PDF segue sem indício, e a leitura completa continua enquanto a pessoa agenda. Se a aba fechar antes, o caso fica com "leitura pendente", para a médica. Os campos lidos no navegador são "informados pelo navegador": o servidor valida formato e faixa e nunca decide nada sozinho com eles.
 - **Autenticidade da Mevo sem diagnóstico registrado:** a validação pelo token segue o contrato publicado do validar.iti.gov.br (`TESTE.md`, 5.4). Se a Mevo responder diferente, o resultado fica `NAO_CONFERIDO` com o motivo (nunca `DIVERGENTE` por resposta fora do formato), e a médica confere. A comparação do SHA-256 parte do princípio de que a plataforma devolve o mesmo arquivo assinado; o diagnóstico confirma.
 - **Código de acesso da Mevo no cache:** quando a plataforma está fora do ar, as chaves (token e código de acesso) ficam até 6 h no cache do script, para as novas tentativas; nunca na planilha nem em log.
-- **Dashboard no navegador (Incremento 7):** o RH e o admin recebem a lista de casos da empresa (últimos 12 meses, mais os em andamento; "Ver anteriores" traz todos) e os indicadores são calculados na tela, sem nova chamada. A lista do RH vem sem o que é da conferência da médica (motivo e camadas da autenticidade, alertas de leitura, indício e tipo lido), e divergente sem parecer chega como "em análise pela médica". Recorrência e INSS olham janelas de 60 dias que podem começar antes do período: com o padrão de 12 meses, o começo da janela mais antiga pode faltar até "Ver anteriores".
+- **Dashboard no navegador (Incremento 7):** o RH e o admin recebem a lista de casos da empresa (últimos 12 meses, mais os em andamento; "Ver anteriores" traz todos) e os indicadores são calculados na tela, sem nova chamada. A lista do RH vem sem o que é da conferência da médica (motivo e camadas da autenticidade, alertas de leitura, indício e tipo lido), e divergente sem parecer chega como "em análise pela médica". Recorrência e INSS olham janelas de 60 dias que podem começar antes do período: desde o Incremento 8, a lista padrão começa 60 dias antes dos 12 meses, para essas janelas ficarem completas.
 - **Capítulos da CID-11 sem a tabela da OMS (Incremento 7):** enquanto a tabela estática em português (D6) não existir, "Principais motivos" agrupa pelo capítulo da CID-11 tirado do próprio código (CID-11 pelo primeiro caractere; CID-10 por faixa de códigos, aproximada no nível do capítulo). "Atenção ao INSS" compara a categoria-raiz (código antes do ponto) dentro da mesma classificação.
 - **Cota de gatilhos (Incremento 4):** `gatilhoLembretes` roda a cada minuto. Fora das 09:00–12:00, ou sem nada a enviar, cada execução dura menos de um segundo; com lembretes, uma execução espera os 30 s entre os dois envios do minuto. Uma conta Google comum tem 90 min de gatilho por dia (Google Workspace: 6 h): até cerca de 150 lembretes por dia ficam abaixo desse limite numa conta comum. A conta própria do produto (passo 1) não divide a cota com o Portal de NF.
 - **Endereços legíveis (D28):** decidido em 22/12/2026. Os códigos de endereço são palavras (`/colaborador`, `/rh`), não sequências aleatórias. Quem digitar um endereço comum vê a logo e as cores da empresa dona dele, e pode concluir que ela é cliente. O login continua exigindo CPF e nascimento de alguém daquela empresa, e nenhum dado aparece antes do login. Para voltar ao endereço difícil de adivinhar, basta trocar a célula por uma sequência aleatória de 16 ou mais caracteres.
@@ -305,3 +305,39 @@ Registrados aqui para que fiquem visíveis a quem opera o sistema.
 - **ACs da ICP-Brasil e PKI.js servidos pelo próprio site:** para atualizar as ACs, baixe de novo o `ACcompactado.zip` do ITI, extraia numa pasta e rode `node tools/gerar-icp.mjs {pasta}` (regrava `assets/icp/`). O PKI.js fica num pacote fixo (`assets/vendor/pkijs/`), refeito por `node tools/gerar-pkijs.mjs` só ao trocar de versão (o jsDelivr não permite SRI no `+esm`).
 - **Numeração do parecer por empresa:** cada empresa tem a sua sequência `aaaa-nnnn` (o número não revela o volume da outra). Duas empresas podem ter um parecer com o mesmo número; o que identifica é empresa + número + versão.
 - **Parecer sem assinatura digital (P1):** o PDF traz nome e CRM da médica e o aviso "Documento sem assinatura digital".
+- **Ligar o modo teste com o sistema em uso (Incremento 8):** enquanto o modo teste estiver ligado, todas as frentes passam a usar as planilhas de teste. Quem estava logado em produção volta ao login e, como o CPF real não está no cadastro de teste, não entra (o bloqueio por tentativas fica só no Estado de teste). Ao desligar, as sessões de produção voltam a valer. Depois da virada, ligue o modo teste só fora do horário de uso, e por pouco tempo.
+- **Demonstração em `/demo/`:** a página de demonstração publicada no mesmo site mostra as duas empresas lado a lado, com nomes e marcas. Ela não usa a API nem dados reais, mas quem abrir o endereço vê que as duas são clientes, o que contraria o isolamento entre empresas (prompt 15). Antes de divulgar os endereços (passo 11), tire a pasta do site ou publique a demonstração em outro projeto da Vercel.
+
+## 11. Virada para produção
+
+Faça na véspera da entrada das primeiras unidades, fora do horário de uso. Nada aqui apaga dado: os casos e logs de teste ficam nas planilhas de teste.
+
+1. **Termine os testes** do `TESTE.md` (Incremento 8) com o modo teste ligado e cancele no AgendaZap o que tiver sobrado de teste.
+2. **Acessos reais** (aba Acessos): RH de cada empresa, a médica (com CRM) e os admins; inative as linhas de teste. Depois do passo 5, entre em `/admin/` → **Acessos** e **gere o código** da médica e de cada admin (e, de preferência, do RH). O código aparece uma vez só: entregue a cada pessoa por um canal seguro.
+3. **Empresas e configuração:**
+   - aba **Empresas**: endereços (colaborador e RH), aparência, serviço e atendente da consulta, `sim` em ativa;
+   - aba **Unidades**: as unidades que entram, com **Início no produto** preenchido (é o marco do dashboard);
+   - aba **LinhaBase**: os meses (e, se houver, as semanas) anteriores à entrada, por unidade;
+   - aba **Alertas**: o lembrete de cada empresa;
+   - aba **Médicos MediQuo**: nome e CRM;
+   - aba **Textos**: o texto de `privacidade` aprovado pelo jurídico.
+4. **Parâmetros:** `teste.ativo = nao`, `pausa.lembretes = nao`, `pausa.reconciliacao = nao`, `webapp.url` preenchida. Menu **Recarregar configuração**.
+5. Menu **Atualizar sistema** (cria a planilha de logs de produção do ano, se faltar) e **Implantar → Gerenciar implantações → ✏️ → Nova versão**.
+6. Menu **Conferir virada para produção**. Resolva cada ❌ até aparecer **✅ Pronto para produção**; confira os ⚠️ (ex.: RH sem código, unidade sem linha de base).
+
+   | ❌ | O que fazer |
+   |---|---|
+   | Modo teste ligado | `teste.ativo = nao` e **Recarregar configuração** |
+   | Planilha de Estado ou pasta raiz igual à do modo teste | Os IDs de produção e de teste na aba Parametros precisam ser diferentes (passo 4 da instalação cria os dois) |
+   | Planilha de logs de produção do ano não existe | **Atualizar sistema** com o modo teste desligado |
+   | Falta a propriedade… / Gatilhos faltando | Passos 3 e 4 |
+   | testarTudo com falhas | Menu **Rodar testes** e me envie as falhas |
+   | Versão publicada não conferida / diferente | `webapp.url` e **Nova versão** da implantação (passo 5) |
+   | Nenhum admin ou nenhuma médica ativa | Aba Acessos |
+   | Médica ou admin sem código de acesso | `/admin/` → Acessos → Gerar código |
+   | {empresa}: sem endereço de colaborador / sem serviço ou atendente da consulta / sem lembrete ativo / sem unidade ativa | Abas Empresas, Alertas e Unidades |
+7. **AgendaZap** (passo 6, "AgendaZap (conferir uma vez)"): mensagens dos serviços de consulta e de lembrete com o endereço de colaborador da empresa certa; sem link de alterar ou cancelar; serviços de consulta fora da página pública, se der.
+8. **Vercel:** o último commit de `main` publicado; `/teste/` com ✅ (contagem no `TESTE.md`). Tire a pasta `/demo/` do site antes de divulgar os endereços (passo 10, riscos assumidos).
+9. **Cadastro real:** o RH de cada empresa (ou o admin) envia a planilha de colaboradores pela aba **Cadastro**, confere e grava.
+10. **Divulgar:** o endereço do colaborador (link ou QR code) e o do RH, só para cada empresa.
+11. **Primeiro dia:** **Verificar sistema** de manhã e à tarde; em **Execuções**, os resumos de `gatilhoLembretes` (das 09:00 às 12:00) e `gatilhoReconciliacao`; avisos no topo do admin.

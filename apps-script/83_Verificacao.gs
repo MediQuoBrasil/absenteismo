@@ -19,7 +19,7 @@ const FUNCOES_DE_ENTRADA = Object.freeze([
   'gatilhoLembretes', 'gatilhoAutenticidade', 'rastrearCaso', 'simularLembretesDeHoje',
   'menuAtualizarSistema', 'menuRecarregarConfiguracao', 'menuRodarTestes', 'menuVerificarSistema',
   'menuDiagnosticarIntegracoes', 'menuAlternarPausaLembretes', 'menuAlternarPausaReconciliacao',
-  'menuDesbloquearCpf', 'menuEncerrarSessoes',
+  'menuDesbloquearCpf', 'menuEncerrarSessoes', 'conferirProducao', 'menuConferirProducao',
 ]);
 
 /**
@@ -73,6 +73,7 @@ const SENTINELAS_DE_ARQUIVO = Object.freeze([
   ['82_Instalacao', () => typeof garantirPlanilhasDeLogs],
   ['83_Verificacao', () => typeof verificarSistemaComResultado],
   ['84_Versao', () => typeof compararVersoes],
+  ['85_Producao', () => typeof conferenciaDeProducao],
   ['90_Testes', () => typeof executarTestes],
   ['91_TestesIntegracao', () => typeof testarAgendaEscrita],
   ['92_Suporte', () => typeof montarLinhaDoTempo],
@@ -81,6 +82,7 @@ const SENTINELAS_DE_ARQUIVO = Object.freeze([
   ['95_TestesLeitura', () => typeof testesIncremento5],
   ['96_TestesMedica', () => typeof testesIncremento6],
   ['97_TestesPainel', () => typeof testesIncremento7],
+  ['98_TestesAceite', () => typeof testesIncremento8],
 ]);
 
 /**
