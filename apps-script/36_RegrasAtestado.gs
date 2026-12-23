@@ -485,7 +485,7 @@ const REGRAS_ATESTADO = (() => {
     .slice(0, 120);
 
   /**
-   * Registro do emissor no texto: "CRM 100307 MG", "CRM-MG 12345", "CRM/SP: 1234", "CRM: 12345/MG", "CRO-SP 1234".
+   * Registro do emissor no texto: "CRM 123456 SP", "CRM-MG 12345", "CRM/SP: 1234", "CRM: 12345/MG", "CRO-SP 1234".
    * @param {string} texto
    * @returns {{registroTipo: ''|'CRM'|'CRO', registro: string, uf: string}}
    */

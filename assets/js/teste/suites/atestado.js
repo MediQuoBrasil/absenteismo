@@ -62,7 +62,7 @@ export const suiteRegrasAtestado = suite('Leitura do atestado: regras (8.0, 8.1,
   }],
   ['CID-10 e CID-11; sem falso positivo de CRM, CEP, token ou telefone', () => {
     afirmarIgual(extrairCids('CID: m545, J11.1 e 1A00 C.I.D.: CA40.Z').map((c) => c.codigo).join(), 'M54.5,J11.1,1A00,CA40.Z', 'códigos');
-    afirmarIgual(extrairCids('CRM 100307 MG CEP 38110000 Token 1765381412260 (34) 3324-1313 o CID no atestado').length, 0, 'falsos positivos');
+    afirmarIgual(extrairCids('CRM 123456 SP CEP 01000000 Token 9999000011112 (11) 3000-0000 o CID no atestado').length, 0, 'falsos positivos');
   }],
   ['Médicos MediQuo: Sim pelo CRM ou pelo nome; outro médico Não; não lido Não identificado', () => {
     const medicos = [{ nome: 'Paulo Ficticio Ramos', crm: '123456', uf: 'SP' }];

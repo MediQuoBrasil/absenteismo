@@ -168,7 +168,7 @@ const testesLeituraCampos = () => {
       afirmarIgual(R.extrairCids('CID-10 J11').map((c) => c.codigo).join(), 'J11', 'CID-10 com hífen');
     }],
     ['CID sem falso positivo: CRM, CEP, token, telefone e "CID no atestado"', () => {
-      const texto = 'Dr(a). X | CRM 100307 MG CEP 38110000 Token 1765381412260 Telefone (34) 3324-1313 A exibição do CID no atestado médico';
+      const texto = 'Dr(a). X | CRM 123456 SP CEP 01000000 Token 9999000011112 Telefone (11) 3000-0000 A exibição do CID no atestado médico';
       afirmarIgual(R.extrairCids(texto).length, 0, 'nenhum');
     }],
     ['Dias e datas: extenso, horas, intervalo, "a partir desta data" e virada do ano', () => {
