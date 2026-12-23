@@ -4,7 +4,8 @@
  * Origem: nf-mediquo/apps-script/04_Erros.gs. Mudou: classe `ErroApp` e só os códigos deste
  * produto (Incremento 0, mais login, bloqueio e registro inexistente a partir do Incremento 1,
  * dados do cadastro e inativação recusada a partir do Incremento 2, e envio do atestado, agenda e
- * transição de caso a partir do Incremento 3).
+ * transição de caso a partir do Incremento 3; caso desatualizado, consulta que ainda não começou e dias
+ * obrigatórios do parecer a partir do Incremento 6).
  *
  * As classes ficam todas neste arquivo porque `extends` exige a classe-base já avaliada no
  * carregamento, e o Apps Script avalia os arquivos em ordem.
@@ -40,6 +41,9 @@ const CODIGOS_ERRO = Object.freeze({
   AGENDA_INDISPONIVEL: 'AGENDA_INDISPONIVEL',
   CONFLITO_CADASTRO: 'CONFLITO_CADASTRO',
   TRANSICAO_INVALIDA: 'TRANSICAO_INVALIDA',
+  CASO_DESATUALIZADO: 'CASO_DESATUALIZADO',
+  CONSULTA_NAO_COMECOU: 'CONSULTA_NAO_COMECOU',
+  DIAS_OBRIGATORIOS: 'DIAS_OBRIGATORIOS',
   ERRO_INTERNO: 'ERRO_INTERNO',
 });
 
@@ -68,6 +72,9 @@ const MENSAGENS_USUARIO = Object.freeze({
   [CODIGOS_ERRO.AGENDA_INDISPONIVEL]: 'A agenda está indisponível no momento. Seu atestado está guardado: tente de novo em alguns minutos.',
   [CODIGOS_ERRO.CONFLITO_CADASTRO]: 'Não foi possível agendar com os dados do seu cadastro. O RH da sua empresa foi avisado e vai corrigir.',
   [CODIGOS_ERRO.TRANSICAO_INVALIDA]: 'Esta ação não está disponível agora. Atualize a página.',
+  [CODIGOS_ERRO.CASO_DESATUALIZADO]: 'Este caso mudou desde que a tela foi aberta. Confira os dados atualizados antes de continuar.',
+  [CODIGOS_ERRO.CONSULTA_NAO_COMECOU]: 'A consulta ainda não começou. O registro da consulta e o parecer ficam disponíveis a partir do horário marcado.',
+  [CODIGOS_ERRO.DIAS_OBRIGATORIOS]: 'Preencha dias, início e fim do atestado em "Leitura do atestado" antes de emitir o parecer.',
   [CODIGOS_ERRO.ERRO_INTERNO]: 'Falha inesperada. Tente novamente.',
 });
 

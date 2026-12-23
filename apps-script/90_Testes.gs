@@ -10,7 +10,7 @@
  * Incremento 4: aba Alertas, plano dos lembretes (quem recebe, ordem, quem fica de fora), fila (linha,
  * escala de envios, horário, resultado do envio, idempotência), fechamento do dia, simulação e
  * verificação. Incremento 5: leitura do atestado, tipo, autenticidade e Médicos MediQuo, em
- * 95_TestesLeitura.gs (chamadas daqui).
+ * 95_TestesLeitura.gs (chamadas daqui). Incremento 6: frente da médica e parecer, em 96_TestesMedica.gs.
  *
  * Como rodar: no editor, selecione `testarTudo` e clique em Executar. O registro mostra cada falha
  * e o resumo; se algo falhar, a execução termina com erro (vermelha em "Execuções").
@@ -1920,7 +1920,7 @@ const executarTestes = () => {
     ...testesUnidades(), ...testesCadastroRegras(), ...testesImportacao(), ...testesCadastroManual(),
     ...testesCasos(), ...testesAgendaColaborador(), ...testesEnvio(), ...testesReconciliacao(), ...testesConfigIncremento3(),
     ...testesSuporteEHttpColaborador(), ...testesAlertas(), ...testesPlanoLembretes(), ...testesFilaLembretes(),
-    ...testesIncremento5(),
+    ...testesIncremento5(), ...testesIncremento6(),
   ];
   const falhas = resultados.filter((r) => !r.ok);
   return { resultados, falhas, resumo: `${resultados.length - falhas.length}/${resultados.length} testes passaram` };

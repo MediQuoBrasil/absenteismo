@@ -9,6 +9,18 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap">
 <link rel="stylesheet" href="/assets/css/style.css">
+<script type="importmap">
+{
+  "imports": {
+    "pdfjs-dist": "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs",
+    "tesseract.js": "https://cdn.jsdelivr.net/npm/tesseract.js@6.0.1/dist/tesseract.esm.min.js"
+  },
+  "integrity": {
+    "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs": "sha384-+0ti2moQlmLN7WZHE2RHIf5lV8hHxhxEalN0il3YZceG26fUPyOkR0hp9daxk1i7",
+    "https://cdn.jsdelivr.net/npm/tesseract.js@6.0.1/dist/tesseract.esm.min.js": "sha384-C+b3kNXqc/kbk8HRFKxpQIN52IuwyPg1zTyLFtZb3cvnSIRHL6+4p+cwjkQA/jLS"
+  }
+}
+</script>
 <script type="module" src="/assets/js/saude/main.js"></script>
 </head>
 <body>
@@ -16,6 +28,11 @@
   <symbol id="i-alerta" viewBox="0 0 24 24"><path d="M12 4 2.8 20h18.4zM12 10v4m0 3v.01"/></symbol>
   <symbol id="i-ok" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
   <symbol id="i-relogio" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="i-agenda" viewBox="0 0 24 24"><path d="M4 6h16v14H4zM4 10h16M8 3v4m8-4v4"/></symbol>
+  <symbol id="i-pdf" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6zM14 3v4h4M9 13h6M9 17h6"/></symbol>
+  <symbol id="i-doc" viewBox="0 0 24 24"><path d="M6 3h12v18H6zM9 8h6M9 12h6M9 16h3"/></symbol>
+  <symbol id="i-baixar" viewBox="0 0 24 24"><path d="M12 4v12m0 0-5-5m5 5 5-5M4 20h16"/></symbol>
+  <symbol id="i-cadeado" viewBox="0 0 24 24"><path d="M6 11h12v10H6zM8 11V8a4 4 0 0 1 8 0v3"/></symbol>
 </svg>
 <div class="faixa-teste" id="faixaTeste" hidden>Modo teste</div>
 
@@ -48,14 +65,145 @@
   </div>
 </main>
 
-<!-- /saude/: sempre MediQuo, as duas empresas -->
+<!-- /saude/: sempre MediQuo, as duas empresas (prompt 9) -->
 <div id="telaSaude" hidden>
   <header class="topo"><div class="topo-marca"><img data-logo src="/assets/img/logo-mediquo.png" alt="MediQuo" width="124" height="26"></div><div class="topo-info"><span id="saudeNome"></span><button class="botao botao-texto" id="saudeSair" type="button">Sair</button></div></header>
   <main class="pagina pagina-larga">
-    <section class="cartao">
-      <h2>Fila de trabalho</h2>
-      <div class="nota"><svg class="ic" aria-hidden="true"><use href="#i-relogio"/></svg><span>A fila de trabalho, os casos e o parecer chegam nas próximas etapas.</span></div>
-    </section>
+    <div class="linha"><p class="subtitulo" id="saudeAtualizado" role="status"></p><button class="botao botao-2" id="btnAtualizarPainel" type="button">Atualizar</button></div>
+    <div id="painelStatus"></div>
+    <div class="abas" role="tablist" aria-label="Seções da médica" id="abasSaude">
+      <button class="aba" role="tab" type="button" aria-selected="true" aria-controls="saude-fila">Fila de trabalho</button>
+      <button class="aba" role="tab" type="button" aria-selected="false" aria-controls="saude-casos" tabindex="-1">Casos</button>
+      <button class="aba" role="tab" type="button" aria-selected="false" aria-controls="saude-colaboradores" tabindex="-1">Colaboradores</button>
+    </div>
+
+    <!-- 9 e especificação 3.2: consultas de hoje → aguardando parecer → possíveis declarações → enviou e não agendou -->
+    <div class="painel-aba" id="saude-fila" role="tabpanel">
+      <section class="cartao"><h2 id="filaHojeTitulo">Consultas de hoje</h2><ul class="historico" id="filaHoje"></ul></section>
+      <section class="cartao"><h2>Aguardando parecer</h2><p class="subtitulo">Consulta já passou, sem parecer nem falta registrada.</p><ul class="historico" id="filaAguardando"></ul></section>
+      <section class="cartao"><h2>Possíveis declarações</h2><p class="subtitulo">O sistema achou sinais de declaração de comparecimento. Confirme o tipo no caso.</p><ul class="historico" id="filaPossiveis"></ul></section>
+      <section class="cartao"><h2>Enviou e não agendou</h2><ul class="historico" id="filaNaoAgendou"></ul></section>
+    </div>
+
+    <div class="painel-aba" id="saude-casos" role="tabpanel" hidden>
+      <section class="cartao">
+        <div class="linha"><h2>Casos</h2><button class="botao botao-texto" id="btnAnteriores" type="button">Carregar casos com mais de 12 meses</button></div>
+        <div class="filtros">
+          <div class="campo"><label for="sEmpresa">Empresa</label><select id="sEmpresa"><option value="">Todas</option></select></div>
+          <div class="campo"><label for="sUnidade">Unidade</label><select id="sUnidade"><option value="">Todas</option></select></div>
+          <div class="campo"><label for="sTipo">Tipo</label><select id="sTipo"><option value="">Todos</option><option>Atestado</option><option>Declaração</option><option>Indefinido</option></select></div>
+          <div class="campo"><label for="sSituacao">Situação</label><select id="sSituacao"><option value="">Todas</option><option value="nao_agendou">Não agendou</option><option value="faltou">Faltou</option><option value="agendado">Agendado</option><option value="aguardando">Aguardando parecer</option><option value="parecer">Parecer emitido</option><option value="declaracao">Declaração</option><option value="encerrado">Encerrado</option></select></div>
+          <div class="campo"><label for="sPeriodo">Período (envio)</label><select id="sPeriodo"><option value="30">Últimos 30 dias</option><option value="90" selected>Últimos 3 meses</option><option value="180">Últimos 6 meses</option><option value="365">Últimos 12 meses</option><option value="0">Todos os carregados</option></select></div>
+          <div class="campo"><label for="sNome">Nome</label><input id="sNome" type="search" autocomplete="off"></div>
+        </div>
+        <p class="subtitulo" id="casosContagem" role="status"></p>
+        <div class="rolagem"><table>
+          <thead><tr><th>Colaborador</th><th>Empresa</th><th>Unidade</th><th class="num">Idade</th><th>Telefone</th><th>Envio</th><th>Situação</th><th>CID</th><th class="num">Dias</th><th>Tipo</th><th>Autenticidade</th><th>Emitido por médico da MediQuo?</th><th>Alertas de leitura</th><th><span class="sr">Abrir</span></th></tr></thead>
+          <tbody id="tabelaCasos"></tbody>
+        </table></div>
+      </section>
+    </div>
+
+    <div class="painel-aba" id="saude-colaboradores" role="tabpanel" hidden>
+      <section class="cartao">
+        <h2>Colaboradores</h2>
+        <p class="apoio">Todos os colaboradores das empresas, inclusive os que nunca enviaram atestado.</p>
+        <div class="filtros">
+          <div class="campo"><label for="pEmpresa">Empresa</label><select id="pEmpresa"><option value="">Todas</option></select></div>
+          <div class="campo"><label for="pUnidade">Unidade</label><select id="pUnidade"><option value="">Todas</option></select></div>
+          <div class="campo"><label for="pBusca">Buscar</label><input id="pBusca" type="search" autocomplete="off" placeholder="Nome"></div>
+        </div>
+        <p class="subtitulo" id="colabContagem" role="status"></p>
+        <div class="rolagem"><table>
+          <thead><tr><th>Nome</th><th>Empresa</th><th>Unidade</th><th class="num">Idade</th><th>Telefone</th><th class="num">Atestados</th><th>Último caso</th><th><span class="sr">Abrir</span></th></tr></thead>
+          <tbody id="tabelaColaboradores"></tbody>
+        </table></div>
+      </section>
+    </div>
+
+    <!-- Caso aberto (9): leitura, tipo, verificação, consulta, parecer, histórico -->
+    <div class="painel-aba" id="saude-caso" hidden>
+      <div class="linha"><button class="botao botao-texto" id="btnVoltar" type="button">← Voltar</button><button class="botao botao-2" id="btnVerAtestado" type="button"><svg class="ic" aria-hidden="true"><use href="#i-pdf"/></svg>Ver atestado</button></div>
+      <div id="casoStatus"></div>
+      <section class="cartao" id="casoCabecalho"><div><h2 id="casoNome"></h2><p class="apoio" id="casoApoio"></p></div><div class="pilha" id="casoNotas"></div></section>
+
+      <section class="cartao" id="visualizador" hidden>
+        <div class="linha"><h2 id="visualizadorTitulo">Documento</h2><span class="acoes"><a class="botao botao-2" id="btnBaixar" download><svg class="ic" aria-hidden="true"><use href="#i-baixar"/></svg>Baixar</a><button class="botao botao-texto" id="btnFecharVisualizador" type="button">Fechar</button></span></div>
+        <div id="visualizadorStatus"></div>
+        <div class="paginas" id="visualizadorPaginas" hidden></div>
+        <pre class="texto-documento" id="visualizadorTexto" hidden></pre>
+      </section>
+
+      <section class="cartao">
+        <div><h2>Leitura do atestado</h2><p class="subtitulo">Corrija só a leitura. Os dias valem como foram emitidos.</p></div>
+        <div id="leituraNota"></div>
+        <form class="pilha" id="formLeitura" novalidate>
+          <div class="formulario">
+            <div class="campo"><label for="lCid">CID</label><input id="lCid" autocomplete="off" aria-describedby="lCidInfo lCidErro"><small id="lCidInfo"></small><small id="lCidErro" data-erro hidden></small></div>
+            <div class="campo"><label for="lDias">Dias</label><input id="lDias" inputmode="numeric" autocomplete="off" aria-describedby="lDiasInfo lDiasErro"><small id="lDiasInfo"></small><small id="lDiasErro" data-erro hidden></small></div>
+            <div class="campo"><label for="lIni">Início</label><input id="lIni" inputmode="numeric" placeholder="dd/mm/aaaa" autocomplete="off" aria-describedby="lIniInfo lIniErro"><small id="lIniInfo"></small><small id="lIniErro" data-erro hidden></small></div>
+            <div class="campo"><label for="lFim">Fim</label><input id="lFim" inputmode="numeric" placeholder="dd/mm/aaaa" autocomplete="off" aria-describedby="lFimInfo lFimErro"><small id="lFimInfo"></small><small id="lFimErro" data-erro hidden></small></div>
+            <div class="campo"><label for="lEmissao">Emissão</label><input id="lEmissao" inputmode="numeric" placeholder="dd/mm/aaaa" autocomplete="off" aria-describedby="lEmissaoInfo lEmissaoErro"><small id="lEmissaoInfo"></small><small id="lEmissaoErro" data-erro hidden></small></div>
+            <div class="campo"><label for="lEmissor">Emissor</label><input id="lEmissor" autocomplete="off" aria-describedby="lEmissorInfo lEmissorErro"><small id="lEmissorInfo"></small><small id="lEmissorErro" data-erro hidden></small></div>
+            <div class="campo"><label for="lReg">Registro</label><select id="lReg"><option value="CRM">CRM</option><option value="CRO">CRO</option></select></div>
+            <div class="campo"><label for="lRegNum">Número</label><input id="lRegNum" inputmode="numeric" autocomplete="off"></div>
+            <div class="campo"><label for="lUf">UF</label><input id="lUf" autocomplete="off" maxlength="2"></div>
+          </div>
+          <div class="acoes"><button class="botao botao-2" id="btnSalvarLeitura" type="submit">Salvar correção</button><span class="subtitulo">O valor corrigido passa a valer em todas as telas; o lido fica guardado. O fim é calculado por início e dias.</span></div>
+          <div id="leituraStatus"></div>
+        </form>
+      </section>
+
+      <section class="cartao">
+        <h2>Tipo do documento</h2>
+        <p class="apoio" id="tipoApoio"></p>
+        <fieldset class="segmentado" id="tipoOpcoes"><legend class="sr">Tipo</legend>
+          <label class="opcao"><input type="radio" name="tipoDoc" value="atestado"><span>Atestado</span></label>
+          <label class="opcao"><input type="radio" name="tipoDoc" value="declaracao"><span>Declaração de comparecimento</span></label>
+        </fieldset>
+        <div class="campo"><label for="tMotivo">Motivo da mudança</label><input id="tMotivo" autocomplete="off" maxlength="300" aria-describedby="tMotivoAjuda tMotivoErro"><small id="tMotivoAjuda">Obrigatório para mudar. Declaração cancela a consulta marcada e os lembretes.</small><small id="tMotivoErro" data-erro hidden></small></div>
+        <div class="acoes"><button class="botao botao-2" id="btnConfirmarTipo" type="button">Confirmar tipo</button></div>
+        <div id="tipoStatus"></div>
+      </section>
+
+      <section class="cartao">
+        <div class="linha"><h2>Verificação documental</h2><span id="autEtiqueta"></span></div>
+        <p class="apoio" id="autMotivo"></p>
+        <dl class="dados" id="autCamadas"></dl>
+        <div class="acoes"><button class="botao botao-2" id="btnVerificar" type="button"><svg class="ic" aria-hidden="true"><use href="#i-cadeado"/></svg>Verificar assinatura e plataforma</button><span class="subtitulo">Confere a assinatura digital neste navegador e consulta a plataforma emissora pelo token impresso.</span></div>
+        <div class="formulario">
+          <div class="campo"><label for="vRes">Resultado</label><select id="vRes"><option value="CONFERIDO">Conferido</option><option value="NAO_CONFERIDO">Não conferido</option><option value="DIVERGENTE">Divergente</option></select></div>
+          <div class="campo"><label for="vMotivo">Motivo</label><input id="vMotivo" autocomplete="off" maxlength="300" aria-describedby="vMotivoAjuda vMotivoErro"><small id="vMotivoAjuda">Só sobre o documento, nunca sobre a doença ou os dias.</small><small id="vMotivoErro" data-erro hidden></small></div>
+        </div>
+        <div class="acoes"><button class="botao botao-2" id="btnConfirmarVerificacao" type="button">Confirmar verificação</button></div>
+        <div id="autStatus"></div>
+      </section>
+
+      <section class="cartao">
+        <div class="linha"><h2>Consulta</h2><span id="consultaEtiqueta"></span></div>
+        <div class="acoes" id="consultaAcoes"><button class="botao botao-2" id="btnCompareceu" type="button">Compareceu</button><button class="botao botao-texto" id="btnFaltou" type="button">Não compareceu</button></div>
+        <p class="subtitulo" id="consultaApoio">Não compareceu devolve o caso para "falta agendar" e os lembretes voltam no dia seguinte.</p>
+        <div id="consultaStatus"></div>
+      </section>
+
+      <section class="cartao">
+        <h2>Parecer</h2>
+        <div class="nota nota-aviso"><svg class="ic" aria-hidden="true"><use href="#i-alerta"/></svg><span>Este parecer será lido pelo RH. Não inclua diagnóstico que não esteja no atestado sem autorização do paciente.</span></div>
+        <div class="campo"><label for="parecerTexto">Texto do parecer</label><textarea id="parecerTexto" maxlength="5000" aria-describedby="parecerAjuda parecerErro"></textarea><small id="parecerAjuda">Texto livre: orientação, encaminhamento, observações.</small><small id="parecerErro" data-erro hidden></small></div>
+        <div id="parecerCondicao"></div>
+        <div class="acoes"><button class="botao" id="btnEmitirParecer" type="button">Emitir parecer</button><button class="botao botao-2" id="btnPrevia" type="button">Ver prévia</button></div>
+        <div class="previa" id="parecerPrevia" hidden></div>
+        <p class="subtitulo">Parecer emitido não é editado: a correção gera nova versão e a anterior fica guardada. O RH vê a versão vigente.</p>
+        <div id="parecerStatus"></div>
+        <ul class="historico" id="parecerVersoes"></ul>
+      </section>
+
+      <section class="cartao">
+        <h2 id="historicoTitulo">Histórico</h2>
+        <ul class="historico" id="historicoCasos"></ul>
+        <details class="tabela-equivalente"><summary>Eventos deste caso</summary><ul class="historico" id="historicoEventos"></ul></details>
+      </section>
+    </div>
   </main>
   <footer class="rodape">Um serviço MediQuo</footer>
 </div>

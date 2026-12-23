@@ -30,6 +30,7 @@ const REQUISITOS = Object.freeze({
   COLABORADOR: 'colaborador',
   GESTAO: 'gestao',
   MEDICA: 'medica',
+  MEDICA_ADMIN: 'medicaAdmin',
   ADMIN: 'admin',
   EQUIPE: 'equipe',
 });
@@ -141,6 +142,7 @@ const sessaoAtende = (sessao, requisito) => {
   if (requisito === R.COLABORADOR) return sessao.papel === P.COLABORADOR;
   if (requisito === R.GESTAO) return sessao.papel === P.RH || sessao.papel === P.ADMIN;
   if (requisito === R.MEDICA) return sessao.papel === P.MEDICA;
+  if (requisito === R.MEDICA_ADMIN) return sessao.papel === P.MEDICA || sessao.papel === P.ADMIN;
   if (requisito === R.ADMIN) return sessao.papel === P.ADMIN;
   if (requisito === R.EQUIPE) return sessao.papel !== P.COLABORADOR;
   return false;

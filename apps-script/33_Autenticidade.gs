@@ -4,9 +4,11 @@
  * Três camadas, cada uma com resultado e motivo, guardadas na coluna "Camadas (JSON)":
  *   1. **Assinatura** (estrutura do PDF, lida pelo servidor nos bytes gravados): existe e cobre o
  *      arquivo inteiro (`/ByteRange` da última assinatura do início ao fim). A verificação
- *      criptográfica e da cadeia ICP-Brasil não roda no Apps Script: fica para o navegador da médica
- *      (PKI.js, Incremento 6). Assinatura presente sem verificação real não conta como conferida.
- *      Assinatura que não cobre o arquivo inteiro = alterado depois de assinar → divergente.
+ *      criptográfica e da cadeia ICP-Brasil não roda no Apps Script: roda no navegador da médica
+ *      (PKI.js, Incremento 6) e chega em `assinatura.verificacao` (38_ConferenciaMedica.gs).
+ *      Assinatura presente sem verificação real não conta como conferida. Assinatura que não cobre o
+ *      arquivo inteiro = alterado depois de assinar → divergente; verificação inválida → divergente;
+ *      válida, cobrindo o arquivo e com cadeia ICP-Brasil → conferido.
  *   2. **Plataforma**: no link, o documento foi obtido pelo próprio servidor no endereço oficial →
  *      confirmado. No PDF da Mevo, o servidor consulta o endereço de validação montado com o token
  *      (contrato do validar.iti.gov.br: `?_format=application/validador-iti+json&_secretCode={código}`),
@@ -47,6 +49,16 @@ const AUTENTICIDADE = Object.freeze({
  * @property {'PRESENTE'|'AUSENTE'|'NAO_SE_APLICA'} resultado
  * @property {boolean} cobreTudo
  * @property {string} subfiltro   Ex.: 'PBAD.PAdES', 'adbe.pkcs7.detached'.
+ * @property {VerificacaoAssinatura} [verificacao] Verificação criptográfica no navegador da médica (Incremento 6).
+ */
+
+/**
+ * @typedef {Object} VerificacaoAssinatura
+ * @property {'VALIDA'|'INVALIDA'} resultado  Conteúdo coberto e assinatura conferem com o certificado.
+ * @property {'ICP_BRASIL'|'INCOMPLETA'|'NAO_ICP'} cadeia  Até uma raiz da ICP-Brasil; sem AC para fechar; outra raiz.
+ * @property {string} motivo
+ * @property {string} ac        Nome da AC emissora do certificado do signatário ('' se não lido).
+ * @property {number} em
  */
 
 /**
@@ -279,8 +291,10 @@ const coerenciaDoDocumento = (e) => {
 const combinarAutenticidade = (camadas) => {
   const R = AUTENTICIDADE.RESULTADOS;
   const { assinatura, plataforma, coerencia } = camadas;
+  const v = assinatura.resultado === 'PRESENTE' ? assinatura.verificacao || null : null;
   const divergencias = [
     ...(assinatura.resultado === 'PRESENTE' && !assinatura.cobreTudo ? ['a assinatura não cobre o arquivo inteiro (alterado depois de assinar)'] : []),
+    ...(v && v.resultado === 'INVALIDA' ? [`assinatura digital inválida${v.motivo ? ` (${v.motivo})` : ''}`] : []),
     ...(plataforma.resultado === 'DIVERGENTE' ? [plataforma.motivo] : []),
     ...coerencia.itens.filter((i) => i.grave).map((i) => i.texto),
   ];
@@ -288,9 +302,14 @@ const combinarAutenticidade = (camadas) => {
   const juntar = (principal) => [principal, ...alertas].filter(Boolean).join('; ');
   if (divergencias.length > 0) return { autenticidade: R.DIVERGENTE, motivo: [...divergencias, ...alertas].join('; ') };
   if (plataforma.resultado === 'OK') return { autenticidade: R.CONFERIDO, motivo: juntar(plataforma.motivo) };
+  if (v && v.resultado === 'VALIDA' && v.cadeia === 'ICP_BRASIL' && assinatura.cobreTudo) {
+    return { autenticidade: R.CONFERIDO, motivo: juntar(`assinatura ICP-Brasil verificada: documento íntegro${v.ac ? ` (${v.ac})` : ''}`) };
+  }
   let principal = 'sem assinatura digital (papel ou PDF comum)';
   if (plataforma.resultado === 'INDISPONIVEL') principal = `${plataforma.motivo}; nova tentativa automática`;
   else if (plataforma.resultado === 'NAO_CONFERIDO') principal = plataforma.motivo;
+  else if (v && v.cadeia === 'NAO_ICP') principal = 'assinatura íntegra, mas o certificado não é da ICP-Brasil';
+  else if (v) principal = 'assinatura íntegra; cadeia até a raiz ICP-Brasil não confirmada';
   else if (assinatura.resultado === 'PRESENTE') principal = 'assinatura digital presente, sem verificação automática (a médica confere)';
   else if (assinatura.resultado === 'NAO_SE_APLICA') principal = 'documento sem assinatura verificável';
   return { autenticidade: R.NAO_CONFERIDO, motivo: juntar(principal) };

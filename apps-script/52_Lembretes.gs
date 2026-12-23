@@ -531,6 +531,8 @@ const fecharDiaDeLembretes = (config, dia, agora) => {
     return { resumo: contagem, sobras: fechados.length };
   });
   const cid = Utilities.getUuid().toLowerCase();
+  // Incremento 6: as listas do painel (médica, RH) contam os lembretes enviados; a do dia vale ao fechar.
+  Object.keys(resumo).forEach((empresa) => cacheNovaVersao(`lista:ver:${empresa}`, CACHE_LIMITES.TTL_MAX_S));
   Object.keys(resumo).forEach((empresa) => registrarEvento(config, {
     cid,
     instante: agora,

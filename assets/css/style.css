@@ -215,5 +215,14 @@ td small{display:block;color:var(--texto-3);font-size:.75rem}
 .aparencias .opcao span{min-height:72px;padding:10px 16px;gap:2px}
 .aparencias .opcao small{font-weight:400;font-size:.8125rem;color:var(--texto-2)}
 
+/* ── Médica: visualizador de PDF (páginas em canvas, sem iframe por causa da CSP) e prévia do parecer ── */
+.paginas{display:grid;gap:12px;max-height:80vh;overflow:auto;padding:12px;background:var(--superficie-2);border-radius:min(var(--raio-cartao),12px)}
+.paginas canvas{display:block;width:100%;height:auto;background:#fff;box-shadow:var(--sombra)}
+.texto-documento{white-space:pre-wrap;overflow-wrap:anywhere;max-height:70vh;overflow:auto;padding:16px;background:var(--superficie-2);border-radius:min(var(--raio-cartao),12px);font:400 .9375rem/1.5 var(--fonte-texto)}
+.previa{display:grid;gap:12px;padding:24px;background:#fff;color:#1f1f29;border-radius:min(var(--raio-cartao),12px)}
+.previa h3,.previa th{color:#1f1f29}.previa .marca{color:#5418ac;font-weight:700;font-size:1.25rem}
+.previa table{font-size:.875rem}.previa th,.previa td{border-color:#ddd;white-space:normal}
+.previa p{white-space:pre-wrap}
+
 @media (max-width:480px){.cartao,.destaque{padding:20px}.topo-marca{padding:0 14px}.topo-marca img{height:22px;max-width:120px}.grafico-ref,.grafico-ref+.meses{margin-right:78px}}
 @media (prefers-reduced-motion:no-preference){.botao,.opcao span,.envio,.aba{transition:background-color .15s,border-color .15s,color .15s}}

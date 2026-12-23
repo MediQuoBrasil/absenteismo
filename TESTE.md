@@ -9,7 +9,8 @@ Cada incremento acrescenta casos às suítes e atualiza a contagem esperada abai
 | 2 · Cadastro por planilha e manual | ✅ 121/121 | ✅ 47/47 |
 | 3 · Envio do atestado e agendamento | ✅ 153/153 | ✅ 56/56 |
 | 4 · Lembretes | ✅ 171/171 | ✅ 56/56 (sem casos novos: os lembretes são só do servidor) |
-| 5 · Leitura do atestado, tipo e autenticidade | **✅ 200/200** | **✅ 70/70** |
+| 5 · Leitura do atestado, tipo e autenticidade | ✅ 200/200 | ✅ 70/70 |
+| 6 · Frente da médica e parecer em PDF | **✅ 222/222** | **✅ 83/83** |
 
 ---
 
@@ -356,6 +357,46 @@ O diagnóstico (0.2) mostra se a Mevo responde no formato do validador do ITI (`
 1. Cancele as consultas de teste pela tela do colaborador.
 2. Apague a linha fictícia da aba Médicos MediQuo.
 3. `teste.ativo = nao` e **Recarregar configuração**, quando terminar.
+
+## Incremento 6 · Frente da médica e parecer em PDF
+
+Use o **modo teste** e os documentos fictícios do Incremento 5 (`assets/js/teste/pdfs/`). Para a médica, uma linha na aba **Acessos** com papel `MEDICA`, o **seu** CPF e nascimento e CRM (ou a médica real, com o código de acesso dela). O novo `assinado-ficticio.pdf` tem assinatura digital de uma **AC fictícia de teste** (não ICP-Brasil): serve para ver a verificação dizer "certificado fora da ICP-Brasil".
+
+### 6.1 Atualizar
+
+| # | O que fazer | Esperado |
+|---|---|---|
+| 1 | Criar os **6 arquivos novos** (`37_AcoesCaso`, `38_ConferenciaMedica`, `41_Parecer`, `42_Abertura`, `61_Painel`, `96_TestesMedica`) e substituir o conteúdo dos **8 alterados** (`03_Http`, `04_Erros`, `11_Auth`, `33_Autenticidade`, `52_Lembretes`, `83_Verificacao`, `84_Versao`, `90_Testes`) | São 51 `.gs` |
+| 2 | Menu **Absenteísmo → Atualizar sistema** | Testes **✅ 222/222** e **✅ Sistema atualizado (versão 0.7.0)** |
+| 3 | **Implantar → Gerenciar implantações → ✏️ → Nova versão** | — |
+| 4 | Menu **Verificar sistema** | Nenhum ❌; **✅ Versão 0.7.0**; os 51 arquivos presentes |
+| 5 | Abrir `https://{endereço da Vercel}/teste/` | **✅ 83/83** e "Frontend 0.7.0". As suítes "Médica: fila, etiquetas e filtros" e "Médica: assinatura do PDF com PKI.js" rodam sem login. Um erro no console com `leitura.pdf` continua esperado (caso de teste do Incremento 5) |
+
+### 6.2 Preparar
+
+Como colaborador de teste (empresa A): enviar `assinado-ficticio.pdf` e agendar para hoje, no primeiro horário livre. Com um segundo colaborador de teste (se tiver), enviar `declaracao-ficticia.pdf` e agendar para outro dia.
+
+### 6.3 Roteiro no navegador (computador)
+
+| # | O que fazer | Esperado (aceite) |
+|---|---|---|
+| 1 | Abrir `/saude/` e entrar com o CPF, nascimento e código da médica | **Fila de trabalho**: "Consultas de hoje" com o horário e o nome; "Possíveis declarações" com o caso da declaração. Nenhum CPF na tela |
+| 2 | Abas **Casos** e **Colaboradores**: filtrar por empresa, situação e nome (sem acento) | A lista muda na hora, sem "Carregando". Colaboradores mostra também quem nunca enviou |
+| 3 | Abrir o caso → **Ver atestado** | O PDF aparece desenhado na tela, com "Baixar". Na planilha de logs, aba Eventos: "Abertura de atestado" (sem conteúdo) |
+| 4 | **Verificar assinatura e plataforma** | "Não conferido: assinatura íntegra, mas o certificado não é da ICP-Brasil" (é a AC fictícia). Com um PDF **real** da Mevo do seu cadastro (sem subir ao repositório): "Conferido: assinatura ICP-Brasil verificada" |
+| 5 | **Leitura do atestado**: trocar Dias para 4 e Fim para um dia depois → **Salvar correção** | "Correção salva. Vale em todas as telas." Na aba Casos da planilha, o lido continua lá e a correção fica ao lado |
+| 6 | Antes do horário da consulta | **Emitir parecer** desabilitado: "O parecer fica disponível a partir do horário da consulta" |
+| 7 | Depois do início: escrever o parecer → **Ver prévia** → **Emitir parecer** | "Parecer nº {ano}-0001 emitido". Na pasta `{empresa}/{ano}/Pareceres` do Drive de teste, `{ano}-0001-v1.pdf` com empresa, colaborador, atestado, consulta, texto, médica e CRM. Nenhuma palavra "homologar", "abonar", "apto" ou "ASO" |
+| 8 | Mudar o texto → **Emitir nova versão** | v2 vigente; a v1 continua listada e abre |
+| 9 | No caso da declaração: **Tipo do documento** → Declaração de comparecimento, com motivo | Caso vira `DECLARACAO`; a consulta é cancelada no AgendaZap (se nenhum outro caso estiver ligado a ela) e o colaborador não recebe lembrete. O parecer de declaração pode ser emitido |
+| 10 | Num terceiro caso agendado, depois do horário: **Não compareceu** (dois cliques) | Volta a "Faltou" na fila "Enviou e não agendou"; o lembrete volta no dia seguinte |
+| 11 | Mudar o mesmo caso em duas abas e salvar na que ficou para trás | "Este caso mudou desde que a tela foi aberta…" e a tela recarrega o caso |
+| 12 | **Sair** | Volta ao login, sem nenhum nome ou dado do caso na página |
+
+### 6.4 Limpar
+
+1. Cancele as consultas que sobraram pela tela do colaborador.
+2. `teste.ativo = nao` e **Recarregar configuração**, quando terminar.
 
 ## Se algo não sair como esperado
 

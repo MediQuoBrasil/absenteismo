@@ -52,13 +52,18 @@ const SENTINELAS_DE_ARQUIVO = Object.freeze([
   ['34_MedicosMediQuo', () => typeof lerMedicosConfig],
   ['35_Plataformas', () => typeof reconhecerLink],
   ['36_RegrasAtestado', () => typeof REGRAS_ATESTADO],
+  ['37_AcoesCaso', () => typeof acaoCasoTipo],
+  ['38_ConferenciaMedica', () => typeof valoresEfetivosDoCaso],
   ['40_Drive', () => typeof salvarDocumentoDoCaso],
+  ['41_Parecer', () => typeof htmlDoParecer],
+  ['42_Abertura', () => typeof acaoGestaoArquivo],
   ['50_Fila', () => typeof lerFilaDoDia],
   ['51_AgendaZap', () => typeof chamarAgendaZap],
   ['52_Lembretes', () => typeof planejarLembretes],
   ['53_Agenda', () => typeof acaoColabAgendar],
   ['54_Reconciliacao', () => typeof planejarReconciliacao],
   ['60_Avisos', () => typeof gravarAvisos],
+  ['61_Painel', () => typeof montarListaDaEmpresa],
   ['70_LogNegocio', () => typeof registrarEvento],
   ['71_LogTecnico', () => typeof logTecnico],
   ['72_LogCliente', () => typeof acaoLogCliente],
@@ -73,6 +78,7 @@ const SENTINELAS_DE_ARQUIVO = Object.freeze([
   ['93_Diagnostico', () => typeof diagnosticarAgendaZap],
   ['94_Cid11', () => typeof chamarOms],
   ['95_TestesLeitura', () => typeof testesIncremento5],
+  ['96_TestesMedica', () => typeof testesIncremento6],
 ]);
 
 /**

@@ -3,7 +3,8 @@
  *
  * Origem: nf-mediquo/apps-script/03_Http.gs. Mudou: registro de ações deste produto com o papel
  * exigido de cada uma (Incremento 2: cadastro de colaboradores; Incremento 3: envio e agenda do
- * colaborador; Incremento 5: registro da leitura do atestado), versão do backend no ping, endereço da página no envelope (a sessão fica presa
+ * colaborador; Incremento 5: registro da leitura do atestado; Incremento 6: frente da médica, parecer,
+ * abertura de arquivos e encerramento de caso pelo admin), versão do backend no ping, endereço da página no envelope (a sessão fica presa
  * a ele), papel e empresa no log técnico de toda ação e falha de sistema também na aba Falhas.
  *
  * POST (corpo JSON, enviado como text/plain pelo navegador para evitar preflight CORS):
@@ -127,11 +128,22 @@ const obterAcoes = () => Object.freeze({
   'gestao.colaboradorInativar': { executar: acaoGestaoColaboradorInativar, sessao: REQUISITOS.GESTAO },
   'gestao.cadastroConferir': { executar: acaoGestaoCadastroConferir, sessao: REQUISITOS.GESTAO },
   'gestao.cadastroGravar': { executar: acaoGestaoCadastroGravar, sessao: REQUISITOS.GESTAO },
+  'gestao.arquivo': { executar: acaoGestaoArquivo, sessao: REQUISITOS.EQUIPE },
+  'saude.painel': { executar: acaoSaudePainel, sessao: REQUISITOS.MEDICA_ADMIN },
+  'saude.caso': { executar: acaoSaudeCaso, sessao: REQUISITOS.MEDICA_ADMIN },
+  'saude.leitura': { executar: acaoSaudeLeitura, sessao: REQUISITOS.MEDICA },
+  'saude.autenticidadeVerificar': { executar: acaoSaudeAutenticidadeVerificar, sessao: REQUISITOS.MEDICA },
+  'saude.autenticidadeConfirmar': { executar: acaoSaudeAutenticidadeConfirmar, sessao: REQUISITOS.MEDICA },
+  'saude.compareceu': { executar: acaoSaudeCompareceu, sessao: REQUISITOS.MEDICA },
+  'saude.faltou': { executar: acaoSaudeFaltou, sessao: REQUISITOS.MEDICA },
+  'saude.parecer': { executar: acaoSaudeParecer, sessao: REQUISITOS.MEDICA },
+  'caso.tipo': { executar: acaoCasoTipo, sessao: REQUISITOS.MEDICA_ADMIN },
   'admin.acessos': { executar: acaoAdminAcessos, sessao: REQUISITOS.ADMIN },
   'admin.gerarCodigo': { executar: acaoAdminGerarCodigo, sessao: REQUISITOS.ADMIN },
   'admin.bloqueados': { executar: acaoAdminBloqueados, sessao: REQUISITOS.ADMIN },
   'admin.desbloquear': { executar: acaoAdminDesbloquear, sessao: REQUISITOS.ADMIN },
   'admin.encerrarSessoes': { executar: acaoAdminEncerrarSessoes, sessao: REQUISITOS.ADMIN },
+  'admin.encerrarCaso': { executar: acaoAdminEncerrarCaso, sessao: REQUISITOS.ADMIN },
   'admin.versao': { executar: acaoAdminVersao, sessao: REQUISITOS.ADMIN },
   'admin.testarFalha': { executar: acaoAdminTestarFalha, sessao: REQUISITOS.ADMIN },
 });
