@@ -35,13 +35,14 @@ Passo a passo para quem não programa. Tudo se faz pelo navegador: editor do App
 | 61_Painel | 6 | 7 |
 | **62_LinhaBase** | **7** | — |
 | 70_LogNegocio, 71_LogTecnico, 72_LogCliente | 0 | 72: 1 |
-| 80_Gatilhos, 81_Menu, 82_Instalacao, 83_Verificacao, 84_Versao | 0 | 84: todos; 83: quase todos; 82: 1, 3, 4, 7; 80: 1, 3, 4, 5; 81: 1, 3 |
+| 80_Gatilhos, 81_Menu, 82_Instalacao, 83_Verificacao, 84_Versao | 0 | 84: todos; 83: quase todos; 82: 1, 3, 4, 7; 80: 1, 3, 4, 5; 81: 1, 3, 8 |
+| **85_Producao** | **8** | — |
 | 90_Testes, 91_TestesIntegracao, 92_Suporte, 93_Diagnostico, 94_Cid11 | 0 (92 no 3) | 90: todos; 92: 4, 5 |
-| 95_TestesLeitura, 96_TestesMedica, **97_TestesPainel** | 5, 6, **7** | 96: 7 |
+| 95_TestesLeitura, 96_TestesMedica, 97_TestesPainel, **98_TestesAceite** | 5, 6, 7, **8** | 96: 7, 8 |
 
-No **Incremento 7**: novos `62_LinhaBase` e `97_TestesPainel`; alterados `00_Config`, `03_Http`, `05_Texto`, `60_Avisos`, `61_Painel`, `82_Instalacao`, `83_Verificacao`, `84_Versao`, `90_Testes` e `96_TestesMedica`.
+No **Incremento 8**: novos `85_Producao` e `98_TestesAceite`; alterados `00_Config`, `07_ModoTeste`, `13_Sessao`, `51_AgendaZap`, `52_Lembretes`, `54_Reconciliacao`, `61_Painel`, `81_Menu`, `83_Verificacao`, `84_Versao`, `90_Testes` e `96_TestesMedica`.
 
-São **53 arquivos `.gs`**. Num incremento, crie só os novos e substitua o conteúdo inteiro dos alterados. Se faltar algum, o `verificarSistema` aponta qual.
+São **55 arquivos `.gs`**. Num incremento, crie só os novos e substitua o conteúdo inteiro dos alterados. Se faltar algum, o `verificarSistema` aponta qual.
 
 ## 3. Propriedades do script (segredos)
 
@@ -100,7 +101,7 @@ As linhas com os nomes das empresas, os códigos de endereço, os temas e os ace
 
 - De 2 a 64 caracteres: letras sem acento, números, `-` ou `_`, começando por letra ou número. Maiúsculas viram minúsculas e barras nas pontas são ignoradas (`/RH/` vale como `rh`).
 - Cada código só pode existir uma vez em toda a aba, somando as duas colunas e todas as empresas.
-- Não use `assets`, `teste`, `saude`, `admin`, `api` nem `index`: são endereços do próprio site.
+- Não use `assets`, `teste`, `saude`, `admin`, `api`, `index` nem `demo`: são endereços do próprio site.
 - Barra no fim é aceita no navegador: `/rh/` abre o mesmo que `/rh`.
 - O endereço abre o login já no tema escolhido pela empresa (a aparência). Código que não existe abre o mesmo login em MediQuo, e nenhum login funciona nele.
 
@@ -306,7 +307,7 @@ Registrados aqui para que fiquem visíveis a quem opera o sistema.
 - **Numeração do parecer por empresa:** cada empresa tem a sua sequência `aaaa-nnnn` (o número não revela o volume da outra). Duas empresas podem ter um parecer com o mesmo número; o que identifica é empresa + número + versão.
 - **Parecer sem assinatura digital (P1):** o PDF traz nome e CRM da médica e o aviso "Documento sem assinatura digital".
 - **Ligar o modo teste com o sistema em uso (Incremento 8):** enquanto o modo teste estiver ligado, todas as frentes passam a usar as planilhas de teste. Quem estava logado em produção volta ao login e, como o CPF real não está no cadastro de teste, não entra (o bloqueio por tentativas fica só no Estado de teste). Ao desligar, as sessões de produção voltam a valer. Depois da virada, ligue o modo teste só fora do horário de uso, e por pouco tempo.
-- **Demonstração em `/demo/`:** a página de demonstração publicada no mesmo site mostra as duas empresas lado a lado, com nomes e marcas. Ela não usa a API nem dados reais, mas quem abrir o endereço vê que as duas são clientes, o que contraria o isolamento entre empresas (prompt 15). Antes de divulgar os endereços (passo 11), tire a pasta do site ou publique a demonstração em outro projeto da Vercel.
+- **Demonstração em `/demo/`:** a página de demonstração publicada no mesmo site mostra as duas empresas lado a lado, com nomes e marcas. Ela não usa a API nem dados reais, mas quem abrir o endereço vê que as duas são clientes, o que contraria o isolamento entre empresas (uma empresa nunca descobre nada da outra). Antes de divulgar os endereços (passo 11), tire a pasta do site ou publique a demonstração em outro projeto da Vercel.
 
 ## 11. Virada para produção
 
