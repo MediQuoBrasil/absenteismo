@@ -657,9 +657,6 @@ const rhAparencia = () => `<section class="cartao"><h3>Aparência</h3><p class="
 /* ── Dashboard ── */
 const MOTIVOS = [['Respiratórias e infecciosas', 0.3], ['Musculoesqueléticas', 0.21], ['Sintomas e sinais gerais', 0.12], ['Digestivas', 0.11], ['Transtornos mentais', 0.09], ['Lesões e causas externas', 0.08], ['Outros capítulos', 0.09]];
 const FAIXAS = [['1 dia', 0.38], ['2 a 3 dias', 0.34], ['4 a 7 dias', 0.17], ['8 a 15 dias', 0.07], ['Mais de 15', 0.04]];
-const SEMANA = ['seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
-const SEM_BASE = [0.31, 0.2, 0.16, 0.15, 0.14, 0.04];
-const SEM_OP = [0.22, 0.21, 0.19, 0.17, 0.16, 0.05];
 
 const hb = (rotulo, v, max, txt, neutra = false) => `<li><span>${esc(rotulo)}</span><span class="trilha"><i class="${neutra ? 'neutra' : ''}" data-st="--v:${Math.max(1, (v / max) * 100).toFixed(1)}%"></i></span><b>${txt}</b></li>`;
 
@@ -709,8 +706,6 @@ const rhDashboard = () => {
   const taxa = (d.totDias / (d.ativos * d.diasCorridos)) * 100;
   const afastHoje = casosEmp().filter((c) => c.tipo === 'Atestado' && ['13/04/2027', '14/04/2027', '12/04/2027'].includes(c.inicio) && c.dias >= 2);
   const funil = [['Enviou', d.opAt], ['Agendou', Math.round(d.opAt * 0.88)], ['Compareceu', Math.round(d.opAt * 0.79)], ['Parecer emitido', Math.round(d.opAt * 0.76)]];
-  const pend = [['Sem agendar', casosEmp().filter((c) => c.situacao === 'NAO_AGENDOU').length], ['Faltaram à consulta', casosEmp().filter((c) => c.situacao === 'FALTOU').length], ['Aguardando parecer', casosEmp().filter((c) => c.situacao === 'AGUARDANDO').length]];
-  const maxSem = Math.max(...SEM_BASE, ...SEM_OP) * 1.1;
   const unidades = EMPRESAS[d.e].unidades.map((u, i) => {
     const a = d.meses.reduce((s, m) => s + SERIE[d.e][i][m], 0);
     const di = d.meses.reduce((s, m) => s + Math.round(SERIE[d.e][i][m] * FATOR_DIAS[i]), 0);
@@ -746,24 +741,10 @@ const rhDashboard = () => {
     </section>
 
     <section class="cartao">
-      <div class="pilha" data-st="gap:2px"><h3>Atestados e dias de afastamento</h3><span class="subtitulo">Por mês · pelo afastamento</span></div>
-      <div class="legenda"><span>Atestados</span><span class="l2">Dias ÷ 3</span></div>
-      <div class="grafico">${(() => { const mx = Math.max(...d.meses.map((i) => Math.max(d.at(i), d.dias(i) / 3))) * 1.15; return d.meses.map((i) => `<div class="grupo"><span class="barra" data-st="--v:${(d.at(i) / mx) * 100}%"><i>${d.at(i)}</i></span><span class="barra barra-2" data-st="--v:${(d.dias(i) / 3 / mx) * 100}%"></span></div>`).join(''); })()}</div>
-      <div class="meses">${d.meses.map((i) => `<span>${MESES[i]}</span>`).join('')}</div>
-    </section>
-
-    <section class="cartao">
-      <div class="pilha" data-st="gap:2px"><h3>Funil do atestado à consulta</h3><span class="subtitulo">Desde a entrada no produto · pelo envio</span></div>
+      <div class="pilha" data-st="gap:2px"><h3>Funil do atestado</h3><span class="subtitulo">Desde a entrada no produto · pelo envio</span></div>
       <ul class="hbarras">${funil.map(([t, v]) => hb(t, v, funil[0][1], fmt(v))).join('')}</ul>
       <div class="dados"><div><dt>Envio → agendamento</dt><dd>0,6 dia</dd></div><div><dt>Agendamento → consulta</dt><dd>1,8 dia</dd></div><div><dt>Consulta → parecer</dt><dd>0,3 dia</dd></div></div>
       <span class="subtitulo">Tempo mediano entre as etapas</span>
-    </section>
-
-    <section class="cartao">
-      <div class="pilha" data-st="gap:2px"><h3>Pendências agora</h3><span class="subtitulo">Pelo envio</span></div>
-      <div class="indicadores">${pend.map(([t, v]) => `<div class="indicador indicador-plano"><b>${v}</b><small>${t}</small></div>`).join('')}</div>
-      <div class="pilha" data-st="gap:6px"><span class="subtitulo">Afastados hoje e quem volta nos próximos 7 dias</span>
-      <ul class="historico">${afastHoje.map((c) => `<li><span>${esc(c.nome)} <span class="subtitulo">· ${esc(unidadeDe(c))}</span></span><span class="etiqueta e-neutra">volta ${fimAfast(c)}</span></li>`).join('') || '<li>Ninguém afastado hoje.</li>'}</ul></div>
     </section>
 
     <section class="cartao">
@@ -774,13 +755,6 @@ const rhDashboard = () => {
     <section class="cartao">
       <div class="pilha" data-st="gap:2px"><h3>Dias por atestado</h3><span class="subtitulo">Faixas · pelo afastamento</span></div>
       <ul class="hbarras">${FAIXAS.map(([t, p]) => hb(t, p, FAIXAS[0][1], fmt(Math.round(p * d.totAt)))).join('')}</ul>
-    </section>
-
-    <section class="cartao">
-      <div class="pilha" data-st="gap:2px"><h3>Segundas-feiras perderam peso</h3><span class="subtitulo">Dia da semana de início do atestado · % dos atestados</span></div>
-      <div class="legenda"><span class="ln">Linha de base</span><span>Operação</span></div>
-      <div class="grafico">${SEMANA.map((s, i) => `<div class="grupo"><span class="barra barra-neutra" data-st="--v:${(SEM_BASE[i] / maxSem) * 100}%"><i>${fmt(SEM_BASE[i] * 100)}</i></span><span class="barra" data-st="--v:${(SEM_OP[i] / maxSem) * 100}%"></span></div>`).join('')}</div>
-      <div class="meses">${SEMANA.map((s) => `<span>${s}</span>`).join('')}</div>
     </section>
 
     <section class="cartao">
@@ -802,7 +776,7 @@ const rhDashboard = () => {
     </section>
 
     <section class="cartao">
-      <div class="pilha" data-st="gap:2px"><h3>Recorrência</h3><span class="subtitulo">3 ou mais atestados em qualquer janela de 60 dias</span></div>
+      <div class="pilha" data-st="gap:2px"><h3>Recorrência de afastamento</h3><span class="subtitulo">3 ou mais atestados em qualquer janela de 60 dias</span></div>
       <ul class="historico">${recor.map(([n, u, q, j]) => `<li><span><b>${esc(n)}</b> <span class="subtitulo">· ${esc(u)}</span></span><span class="etiqueta e-aviso">${q} atestados em ${j}</span></li>`).join('')}</ul>
     </section>
 
