@@ -778,6 +778,68 @@ const graficoBase = (d) => {
     <div class="meses">${cols.map((i) => `<span>${MESES[i]}</span>`).join('')}</div>`;
 };
 
+/**
+ * @typedef {Object} LinhaPartes
+ * @property {number} i         Índice do mês em MESES.
+ * @property {number} total
+ * @property {boolean} parcial  Mês incompleto (abril ou recorte no meio do mês).
+ * @property {number[]} partes  Quantidade de cada categoria, na ordem da legenda.
+ */
+
+/**
+ * Emissor dos atestados por mês: outro médico e médico da MediQuo (pela lista de médicos da MediQuo).
+ * @param {ReturnType<typeof calcDash>} d
+ * @returns {LinhaPartes[]}
+ */
+const linhasEmissor = (d) => d.opMeses.map((i) => {
+  const t = d.at(i);
+  const mq = Math.max(0, Math.round(t * [0.05, 0.07, 0.06, 0.08][i - INICIO_OP]));
+  return { i, total: t, parcial: d.parcial(i), partes: [t - mq, mq] };
+});
+
+/**
+ * Autenticidade por mês: conferido, não conferido e divergente.
+ * @param {ReturnType<typeof calcDash>} d
+ * @returns {LinhaPartes[]}
+ */
+const linhasAutenticidade = (d) => d.opMeses.map((i) => {
+  const t = d.at(i);
+  const dv = t >= 10 ? Math.max(1, Math.round(t * 0.05)) : Math.round(t * 0.05);
+  const cf = Math.min(t - dv, Math.round(t * [0.52, 0.58, 0.63, 0.66][i - INICIO_OP]));
+  return { i, total: t, parcial: d.parcial(i), partes: [cf, t - cf - dv, dv] };
+});
+
+/** @param {number} n @param {number} t @returns {string} "38 (95%)" */
+const qtdPct = (n, t) => (t > 0 ? `${fmt(n)} (${fmt((n / t) * 100)}%)` : '0');
+
+/**
+ * Barras empilhadas por mês, com dica de cada segmento (categoria, quantidade e %).
+ * @param {LinhaPartes[]} linhas
+ * @param {string[]} nomes
+ * @param {string[]} classes
+ * @param {boolean} asterisco  Marca o mês incompleto com *.
+ * @returns {string}
+ */
+const barrasPartes = (linhas, nomes, classes, asterisco) => `<ul class="hbarras">${linhas.map((l) => `<li><span>${MESES[l.i]}${asterisco && l.parcial ? '*' : ''}</span><span class="trilha empilhada">${l.partes.map((n, k) => `<i class="${classes[k]}" title="${esc(`${nomes[k]}: ${qtdPct(n, l.total)}`)}" data-st="--n:${n}"></i>`).join('')}</span><b>${l.total}</b></li>`).join('') || '<li>Sem meses de operação no período.</li>'}</ul>`;
+
+/**
+ * Tabela com a quantidade e a % de cada categoria por mês, e o total do período.
+ * @param {LinhaPartes[]} linhas
+ * @param {string[]} nomes
+ * @param {boolean} asterisco
+ * @returns {string}
+ */
+const tabelaPartes = (linhas, nomes, asterisco) => {
+  if (!linhas.length) return '';
+  const soma = nomes.map((_, k) => linhas.reduce((s, l) => s + l.partes[k], 0));
+  const total = linhas.reduce((s, l) => s + l.total, 0);
+  const linha = (rotulo, partes, t, forte) => `<tr><td>${forte ? `<b>${rotulo}</b>` : rotulo}</td>${partes.map((n) => `<td class="num">${qtdPct(n, t)}</td>`).join('')}<td class="num">${forte ? `<b>${fmt(t)}</b>` : fmt(t)}</td></tr>`;
+  return `<div class="rolagem"><table><thead><tr><th>Mês</th>${nomes.map((n) => `<th class="num">${n}</th>`).join('')}<th class="num">Total</th></tr></thead><tbody>
+    ${linhas.map((l) => linha(`${MESES[l.i]}${asterisco && l.parcial ? '*' : ''}`, l.partes, l.total, false)).join('')}
+    ${linhas.length > 1 ? linha('Período', soma, total, true) : ''}
+  </tbody></table></div>`;
+};
+
 const rhDashboard = () => {
   const d = calcDash();
   const varPct = ((d.mediaOp - d.media) / d.media) * 100;
@@ -847,13 +909,15 @@ const rhDashboard = () => {
     <section class="cartao">
       <div class="pilha" data-st="gap:2px"><h3>Quem emitiu os atestados</h3><span class="subtitulo">Por mês · pelo envio · a MediQuo avalia, mas não emite</span></div>
       <div class="legenda"><span>Outro médico</span><span class="l2">Médico da MediQuo</span></div>
-      <ul class="hbarras">${d.opMeses.map((i) => { const t = d.at(i); const mq = Math.max(0, Math.round(t * [0.05, 0.07, 0.06, 0.08][i - INICIO_OP])); return `<li><span>${MESES[i]}${d.parcial(i) ? '*' : ''}</span><span class="trilha empilhada"><i data-st="--n:${t - mq}"></i><i class="s2" data-st="--n:${mq}"></i></span><b>${t}</b></li>`; }).join('') || '<li>Sem meses de operação no período.</li>'}</ul>
+      ${barrasPartes(linhasEmissor(d), ['Outro médico', 'Médico da MediQuo'], ['', 's2'], true)}
+      ${tabelaPartes(linhasEmissor(d), ['Outro médico', 'Médico da MediQuo'], true)}
     </section>
 
     <section class="cartao">
       <div class="pilha" data-st="gap:2px"><h3>Autenticidade dos atestados</h3><span class="subtitulo">Por mês · pelo envio</span></div>
       <div class="legenda"><span>Conferido</span><span class="ln">Não conferido</span><span class="l2">Divergente</span></div>
-      <ul class="hbarras">${d.opMeses.map((i) => { const t = d.at(i); const dv = t > 0 ? Math.max(1, Math.round(t * 0.05)) : 0; const cf = Math.min(t - dv, Math.round(t * [0.52, 0.58, 0.63, 0.66][i - INICIO_OP])); return `<li><span>${MESES[i]}${d.parcial(i) ? '*' : ''}</span><span class="trilha empilhada"><i data-st="--n:${cf}"></i><i class="s3" data-st="--n:${t - cf - dv}"></i><i class="s2" data-st="--n:${dv}"></i></span><b>${t}</b></li>`; }).join('') || '<li>Sem meses de operação no período.</li>'}</ul>
+      ${barrasPartes(linhasAutenticidade(d), ['Conferido', 'Não conferido', 'Divergente'], ['', 's3', 's2'], false)}
+      ${tabelaPartes(linhasAutenticidade(d), ['Conferido', 'Não conferido', 'Divergente'], false)}
     </section>
 
     <section class="cartao">
