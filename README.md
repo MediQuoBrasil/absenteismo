@@ -2,9 +2,9 @@
 
 Webapp de gestão de absenteísmo: o colaborador envia o atestado e agenda uma consulta de acompanhamento com a médica do trabalho; a médica emite um parecer; o RH/DP acompanha. Backend em Google Apps Script (planilhas e Drive), frontend estático na Vercel.
 
-**Versão:** backend `0.3.0` (`apps-script/84_Versao.gs`) · frontend `0.3.0` (`assets/js/config/app.js`). As duas mudam juntas a cada entrega.
+**Versão:** backend `0.4.0` (`apps-script/84_Versao.gs`) · frontend `0.4.0` (`assets/js/config/app.js`). As duas mudam juntas a cada entrega.
 
-**Estado:** Incremento 2: cadastro de colaboradores por planilha (.xlsx ou .csv, com conferência antes de gravar) e manual, lista de colaboradores com editar e inativar, unidades por empresa e avisos de cadastro (gravados na aba Avisos). Incremento 1: configuração (empresas, temas, acessos), login das quatro frentes (colaborador e RH no endereço da empresa, médica em `/saude/`, admin em `/admin/`), código de acesso, bloqueio por escopo e desbloqueio, sessões por papel, aparência da empresa e encerramento de sessões. Sobre a fundação do Incremento 0 (logs em camadas, `log.cliente`, versão, instalação, verificação, testes, menu, pausas, `/teste/` e diagnóstico das integrações). Envio, agenda e painéis chegam nos próximos incrementos.
+**Estado:** Incremento 3: envio do atestado pelo colaborador (PDF ou link, sem perguntar tipo nem plataforma), agendamento da consulta de acompanhamento na agenda da médica (AgendaZap), meus agendamentos (remarcar e cancelar), aviso da hora da consulta, histórico, reconciliação com o AgendaZap a cada 10 min e `rastrearCaso` no editor. Incremento 2: cadastro de colaboradores por planilha (.xlsx ou .csv, com conferência antes de gravar) e manual, lista de colaboradores com editar e inativar, unidades por empresa e avisos de cadastro (gravados na aba Avisos). Incremento 1: configuração (empresas, temas, acessos), login das quatro frentes (colaborador e RH no endereço da empresa, médica em `/saude/`, admin em `/admin/`), código de acesso, bloqueio por escopo e desbloqueio, sessões por papel, aparência da empresa e encerramento de sessões. Sobre a fundação do Incremento 0 (logs em camadas, `log.cliente`, versão, instalação, verificação, testes, menu, pausas, `/teste/` e diagnóstico das integrações). Lembretes, leitura do atestado e painéis chegam nos próximos incrementos.
 
 - Como configurar: [`CONFIGURACAO.md`](CONFIGURACAO.md)
 - Como testar: [`TESTE.md`](TESTE.md)
@@ -31,6 +31,8 @@ assets/js/comum/        Ciclo da página com login (abrir, entrar, prazo, sair) 
 assets/js/inicio/       Entrada de / e /{código}
 assets/js/gestao/       Peças do RH e do admin (aparência)
 assets/js/cadastro/     Colaboradores e cadastro do RH e do admin: planilha pelo cabeçalho, conferência, formulário, lista
+assets/js/colaborador/  Tela do colaborador: envio, consulta marcada, hora da consulta e histórico
+assets/js/agenda/       Escolha do dia e do horário (agendar e remarcar)
 assets/js/saude/        Entrada da médica
 assets/js/admin/        Entrada e telas do admin (bloqueados, acessos, sessões, sistema)
 assets/js/teste/        Executor e suítes da página /teste/
@@ -42,12 +44,13 @@ apps-script/            Backend: arquivos .gs colados no projeto vinculado à pl
 | 00–09 Base | 00_Config, 01_Cache, 02_Lock, 03_Http, 04_Erros, 05_Texto, 06_Cripto, 07_ModoTeste, 08_Estado, 09_Escopo |
 | 10–14 Acesso | 10_Acessos, 11_Auth, 12_Bloqueio, 13_Sessao, 14_Empresas (e tema) |
 | 20–21 Cadastro | 20_Colaboradores (índice do login, regras, lista, cadastro manual e inativação), 21_Importacao (planilha: conferir e gravar) |
-| 30–35 Casos | 35_Plataformas (reconhecimento de links) |
-| 50–54 Agenda | 51_AgendaZap |
+| 30–35 Casos | 30_Casos (modelo e transições puras), 31_Envio (PDF e link), 35_Plataformas (reconhecimento de links e aba Plataformas) |
+| 40–41 Arquivos | 40_Drive (pastas por empresa e ano, `_orfaos`) |
+| 50–54 Agenda | 51_AgendaZap, 53_Agenda (agenda e tela do colaborador), 54_Reconciliacao |
 | 60–62 Painéis | 60_Avisos (só a gravação; a lista e "Marcar como resolvido" chegam com o painel) |
 | 70–72 Logs | 70_LogNegocio, 71_LogTecnico, 72_LogCliente |
 | 80–84 Operação | 80_Gatilhos, 81_Menu, 82_Instalacao, 83_Verificacao, 84_Versao |
-| 90–94 Testes e suporte | 90_Testes, 91_TestesIntegracao, 93_Diagnostico, 94_Cid11 |
+| 90–94 Testes e suporte | 90_Testes, 91_TestesIntegracao, 92_Suporte (`rastrearCaso`), 93_Diagnostico, 94_Cid11 |
 
 O navegador chama o Web App direto (sem funções nem segredos na Vercel). Toda leitura e escrita das regras de negócio passa por `09_Escopo.gs`, que exige o escopo (uma empresa ou todas) vindo da sessão no servidor.
 
@@ -73,6 +76,16 @@ O navegador chama o Web App direto (sem funções nem segredos na Vercel). Toda 
 - Regras: CPF com dígitos verificadores (o zero que o Excel tira volta), data plausível, celular com WhatsApp (11 dígitos, DDD existente, 9 depois do DDD), unidade ativa da aba **Unidades** da empresa.
 - CPF que já está em outra empresa: mensagem neutra e aviso ao admin. Reativação: aviso ao RH. Telefone trocado de quem tem consulta marcada: aviso ao admin (o AgendaZap não é alterado).
 - Inativar fecha o período de atividade e encerra a sessão da pessoa na hora; é recusado com atestado em andamento (D15).
+
+### Envio e agenda do colaborador
+
+- **Uma entrada só:** o PDF (até 5 MB, conferido como PDF no navegador e no servidor) ou o link inteiro, como chegou. Nenhuma tela pergunta tipo de documento nem plataforma.
+- O documento é gravado no Drive assim que chega e o caso nasce na hora: **falta agendar** (ou, se já houver consulta marcada que não começou, ligado a ela, D13). Fechar a aba depois do envio deixa o caso pendente, e a agenda volta primeiro a cada acesso.
+- **Link:** só de plataformas da aba Plataformas. O servidor monta o endereço oficial, busca sem sair dos domínios da plataforma e grava uma cópia. Link de outro site não é buscado; link que não abre não cria caso e pede o PDF (D26). Link, código e `hash` nunca vão para log.
+- **Agenda:** datas e horários livres do serviço de consulta **da empresa da sessão**, de 1 h a 7 dias à frente. O horário é conferido de novo logo antes de criar, com chave de idempotência (dois cliques → uma consulta). Recusa do AgendaZap por cadastro vira **conflito de cadastro**: o caso segue pendente e RH e admin recebem aviso. Nunca outro CPF.
+- **Meus agendamentos:** remarcar (cria o novo e só depois cancela o antigo) e cancelar (com confirmação), até o início. No dia e na hora, "Sua consulta é agora", pelo relógio do servidor.
+- A API do colaborador nunca devolve ID de arquivo, CID, dias, dados lidos ou parecer: só a situação, a consulta e o histórico.
+- **Reconciliação** (`gatilhoReconciliacao`, a cada 10 min): cancelado no AgendaZap → volta a "falta agendar"; remarcado por fora → adota o novo horário (ambíguo → aviso ao admin); agendamento desconhecido de quem espera agendamento → adotado; feito por fora sem correspondência → aviso ao admin; cancelamento que falhou → repetido.
 
 ### Logs
 
@@ -108,7 +121,8 @@ Nada aqui importa ou referencia o `nf-mediquo` em tempo de execução: o código
 | `apps-script/11_Auth.gs` | `apps-script/11_Auth.gs` | campos próprios (CPF, nascimento, código só na equipe), sem "Quem está acessando?", papel e empresa na sessão, sessão presa ao endereço, abertura da página |
 | `apps-script/12_Bloqueio.gs` | `apps-script/12_Bloqueio.gs` | chave CPF + escopo (colaborador/equipe), aba pela camada de escopo, ID opaco no desbloqueio |
 | `apps-script/13_Sessao.gs` | `apps-script/13_Sessao.gs` | sessão na planilha (hash do token) + cache + marca de encerrada, duração por papel, encerramento por empresa ou pessoa |
-| `apps-script/51_AgendaZap.gs` | `apps-script/51_AgendaZap.gs` | PATCH, novas tentativas, formulário por serviço, sem `cpfFicticio` |
+| `apps-script/40_Drive.gs` | `apps-script/40_Drive.gs` | pastas por empresa e ano no lugar das de ciclo, nome do arquivo pelo ID do caso, IDs de pasta em cache, base64 conferido como PDF |
+| `apps-script/51_AgendaZap.gs` | `apps-script/51_AgendaZap.gs` | PATCH, novas tentativas, formulário por serviço, sem `cpfFicticio`; tempo e tentativas na resposta (Incremento 3) |
 | `apps-script/70_LogNegocio.gs` | `apps-script/70_LogNegocio.gs` | abas Eventos, Integracoes e Falhas numa planilha por ano |
 | `apps-script/71_LogTecnico.gs` | `apps-script/71_LogTecnico.gs` | nada |
 | `apps-script/80_Gatilhos.gs` | `apps-script/80_Gatilhos.gs` | lista única de gatilhos e sincronização |
@@ -117,6 +131,7 @@ Nada aqui importa ou referencia o `nf-mediquo` em tempo de execução: o código
 | `apps-script/90_Testes.gs` | `apps-script/90_Testes.gs` | suítes deste produto, `executarTestes` |
 | `assets/js/core/errors.js` | `assets/js/core/errors.js` | nada |
 | `assets/js/core/xlsx-reader.js` | `assets/js/relatorio/xlsx-reader.js` | nada |
+| `assets/js/core/arquivo-pdf.js` | `assets/js/core/file-guard.js` | limite da configuração, `.pdf` ou `application/pdf`, base64 em blocos para o envio |
 | `assets/js/core/tabela-reader.js` | `assets/js/relatorio/tabela-reader.js` | não para no primeiro cabeçalho vazio; CSV com `;` ou `,`, em UTF-8 ou Windows-1252; células por posição, com o número da linha |
 | `assets/js/ui/dom.js` | `assets/js/ui/dom.js` | nomes em português, ícones pelo `<symbol>` da página, troca de tela, confirmação em dois cliques |
 | `assets/js/acesso/login-view.js` | `assets/js/portal/login-view.js` | campos próprios com máscara, erro no campo, código opcional |

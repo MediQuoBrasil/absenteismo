@@ -5,6 +5,8 @@
  * devolve o resultado sem lançar (usado por `atualizarSistema` e pelo menu). Incremento 1: acessos e
  * código, temas, bloqueio, sessão por papel, login e abertura das quatro frentes, índice do login.
  * Incremento 2: unidades, regras do cadastro, importação por planilha, cadastro manual e avisos.
+ * Incremento 3: transições do caso, envio (PDF e link), janela e horários da agenda, estado da tela do
+ * colaborador, reconciliação, configuração da agenda, suporte e as ações do colaborador no HTTP.
  *
  * Como rodar: no editor, selecione `testarTudo` e clique em Executar. O registro mostra cada falha
  * e o resumo; se algo falhar, a execução termina com erro (vermelha em "Execuções").
@@ -582,13 +584,15 @@ const testesGatilhos = () => {
       afirmarIgual(p.remover.length, 0, 'remover');
     }],
     ['Tudo certo: nada a fazer', () => {
-      const p = planejarGatilhos([g('1', 'aoMudarConfiguracao', 'onChange', cfg), g('2', 'gatilhoDiario', 'tempo')], GATILHOS_ESPERADOS, cfg);
+      const p = planejarGatilhos([
+        g('1', 'aoMudarConfiguracao', 'onChange', cfg), g('2', 'gatilhoDiario', 'tempo'), g('5', 'gatilhoReconciliacao', 'tempo'),
+      ], GATILHOS_ESPERADOS, cfg);
       afirmarIgual(p.criar.length + p.remover.length, 0, 'nada');
     }],
     ['Repetido, de outra planilha e de função que não existe mais: remove', () => {
       const p = planejarGatilhos([
         g('1', 'aoMudarConfiguracao', 'onChange', 'OUTRA'), g('2', 'gatilhoDiario', 'tempo'), g('3', 'gatilhoDiario', 'tempo'),
-        g('4', 'funcaoAntiga', 'tempo'),
+        g('4', 'funcaoAntiga', 'tempo'), g('5', 'gatilhoReconciliacao', 'tempo'),
       ], GATILHOS_ESPERADOS, cfg);
       afirmarIgual(p.remover.sort().join(), '1,3,4', 'remover');
       afirmarIgual(p.criar.map((e) => e.handler).join(), 'aoMudarConfiguracao', 'recriar');
@@ -1328,6 +1332,330 @@ const testesCadastroManual = () => {
   ]);
 };
 
+
+/* ═════════════════════════ Incremento 3 ═════════════════════════ */
+
+/** Segunda, 04/01/2027, 08:00 em São Paulo. */
+const T_INC3 = Date.UTC(2027, 0, 4, 11, 0);
+const MIN_MS = 60 * 1000;
+
+/** Ator colaborador dos testes. */
+const ATOR_COLAB = Object.freeze({ papel: PAPEIS.COLABORADOR, quem: 'Marina Alves' });
+
+/**
+ * Caso enviado (PDF) para os testes.
+ * @param {Partial<Caso>} [campos]
+ * @returns {Caso}
+ */
+const casoEnviadoTeste = (campos = {}) => aplicarEvento(null, {
+  tipo: EVENTOS_CASO.ENVIAR_PDF,
+  novo: {
+    id: 'k1', empresa: 'empresa-a', colaborador: 'c1', enviadoEm: T_INC3, ...campos,
+  },
+}, ATOR_COLAB, T_INC3).caso;
+
+/** @returns {ResultadoCaso[]} */
+const testesCasos = () => {
+  const transicao = ehCodigo(CODIGOS_ERRO.TRANSICAO_INVALIDA);
+  const aplicar = (caso, evento, ator = ATOR_COLAB, instante = T_INC3) => aplicarEvento(caso, evento, ator, instante);
+  return rodarSuite('Casos: transições (especificação 4)', [
+    ['Envio de PDF: caso novo pendente, versão 1, histórico do novo; indício "declaração" só põe na fila da médica', () => {
+      const r = aplicarEvento(null, { tipo: EVENTOS_CASO.ENVIAR_PDF, novo: { id: 'k1', indicioTipo: 'declaracao' } }, ATOR_COLAB, T_INC3);
+      afirmarIgual(`${r.caso.situacao}|${r.caso.versao}|${r.caso.situacaoLeitura}`, 'PENDENTE_AGENDAMENTO|1|PENDENTE', 'caso');
+      afirmarIgual(`${r.historico.anterior}|${r.historico.nova}|${r.historico.papel}`, '|PENDENTE_AGENDAMENTO|COLABORADOR', 'histórico');
+      afirmarIgual(r.efeitos.join(), EFEITOS_CASO.FILA_POSSIVEL_DECLARACAO, 'fila');
+      afirmarIgual(casoEnviadoTeste().situacao === SITUACOES_CASO.DECLARACAO, false, 'PDF nunca nasce declaração (D1)');
+    }],
+    ['Envio com consulta marcada (D13): nasce AGENDADO, ligado, com o primeiro agendamento', () => {
+      const r = aplicar(null, { tipo: EVENTOS_CASO.ENVIAR_COM_CONSULTA, agendamento: 'g1', novo: { id: 'k2' } });
+      afirmarIgual(`${r.caso.situacao}|${r.caso.agendamentoAtual}|${r.caso.primeiroAgendamentoEm === T_INC3}`, 'AGENDADO|g1|true', 'caso');
+    }],
+    ['Agendar, remarcar e cancelar: o primeiro agendamento fica; cancelar soma e devolve a pendente', () => {
+      const ag = aplicar(casoEnviadoTeste(), { tipo: EVENTOS_CASO.AGENDAR, agendamento: 'g1' }).caso;
+      const re = aplicar(ag, { tipo: EVENTOS_CASO.REMARCAR, agendamento: 'g2' }, ATOR_COLAB, T_INC3 + 1000).caso;
+      afirmarIgual(`${re.situacao}|${re.agendamentoAtual}|${re.primeiroAgendamentoEm === T_INC3}`, 'AGENDADO|g2|true', 'remarcar');
+      const can = aplicar(re, { tipo: EVENTOS_CASO.CANCELAR }).caso;
+      afirmarIgual(`${can.situacao}|${can.cancelamentos}|${can.agendamentoAtual}|${can.versao}`, 'PENDENTE_AGENDAMENTO|1||4', 'cancelar');
+      const fora = aplicar(aplicar(can, { tipo: EVENTOS_CASO.AGENDAR, agendamento: 'g3' }).caso, { tipo: EVENTOS_CASO.CANCELADO_FORA }, ATOR_RECONCILIACAO).caso;
+      afirmarIgual(`${fora.situacao}|${fora.cancelamentos}`, 'PENDENTE_AGENDAMENTO|2', 'cancelado por fora');
+    }],
+    ['Recusas: situação errada, papel sem permissão, motivo faltando, sem agendamento', () => {
+      const pendente = casoEnviadoTeste();
+      afirmarLanca(() => aplicar(pendente, { tipo: EVENTOS_CASO.CANCELAR }), transicao, 'cancelar pendente');
+      afirmarLanca(() => aplicar(pendente, { tipo: EVENTOS_CASO.ENCERRAR, motivo: 'x' }), transicao, 'colaborador encerra');
+      afirmarLanca(() => aplicar(pendente, { tipo: EVENTOS_CASO.ENCERRAR }, { papel: PAPEIS.ADMIN, quem: 'Admin' }), transicao, 'sem motivo');
+      afirmarLanca(() => aplicar(pendente, { tipo: EVENTOS_CASO.AGENDAR }), transicao, 'sem agendamento');
+      afirmarLanca(() => aplicar(pendente, { tipo: EVENTOS_CASO.CANCELADO_FORA }, ATOR_COLAB), transicao, 'colaborador no evento do sistema');
+      afirmarLanca(() => aplicar(pendente, { tipo: 'Inventado' }), transicao, 'evento desconhecido');
+    }],
+    ['Parecer só depois do início da consulta (D17) e com dias; grava a consulta realizada', () => {
+      const medica = { papel: PAPEIS.MEDICA, quem: 'Dra.' };
+      const ag = aplicar(casoEnviadoTeste(), { tipo: EVENTOS_CASO.AGENDAR, agendamento: 'g1' }).caso;
+      const inicio = T_INC3 + HORA_MS;
+      afirmarLanca(() => aplicar(ag, { tipo: EVENTOS_CASO.EMITIR_PARECER, inicioConsulta: inicio, diasPreenchidos: true, parecer: 'p' }, medica), transicao, 'antes');
+      afirmarLanca(() => aplicar(ag, { tipo: EVENTOS_CASO.EMITIR_PARECER, inicioConsulta: inicio, diasPreenchidos: false, parecer: 'p' }, medica, inicio), transicao, 'sem dias');
+      const fim = aplicar(ag, { tipo: EVENTOS_CASO.EMITIR_PARECER, inicioConsulta: inicio, diasPreenchidos: true, parecer: '2027-0001' }, medica, inicio + 1).caso;
+      afirmarIgual(`${fim.situacao}|${fim.parecerVigente}|${fim.consultaRealizadaEm === inicio}`, 'CONCLUIDO|2027-0001|true', 'concluído');
+    }],
+    ['É declaração com consulta pede o cancelamento; é atestado volta a pendente; faltou soma', () => {
+      const admin = { papel: PAPEIS.ADMIN, quem: 'Admin' };
+      const ag = aplicar(casoEnviadoTeste(), { tipo: EVENTOS_CASO.AGENDAR, agendamento: 'g1' }).caso;
+      const dec = aplicar(ag, { tipo: EVENTOS_CASO.E_DECLARACAO, motivo: 'só comparecimento' }, admin);
+      afirmarIgual(`${dec.caso.situacao}|${dec.efeitos.join()}|${dec.caso.tipoConfirmado.tipo}`, `DECLARACAO|${EFEITOS_CASO.CANCELAR_CONSULTA_SE_UNICO}|declaracao`, 'declaração');
+      afirmarIgual(aplicar(dec.caso, { tipo: EVENTOS_CASO.E_ATESTADO, motivo: 'era atestado' }, admin).caso.situacao, 'PENDENTE_AGENDAMENTO', 'atestado');
+      const falta = aplicar(ag, { tipo: EVENTOS_CASO.FALTOU }, { papel: PAPEIS.MEDICA, quem: 'Dra.' }).caso;
+      afirmarIgual(`${falta.situacao}|${falta.faltas}`, 'PENDENTE_AGENDAMENTO|1', 'faltou');
+    }],
+    ['Linha da aba Casos: ida e volta sem perder campo', () => {
+      const caso = { ...aplicar(casoEnviadoTeste({ origem: 'LINK', plataforma: 'mevo', hashCodigo: 'abc' }), { tipo: EVENTOS_CASO.AGENDAR, agendamento: 'g1' }).caso, conflitoEm: T_INC3 };
+      const volta = casoDaLinha({ linha: 5, valores: valoresDoCaso(caso).map((v) => (v instanceof Date ? v : v)) });
+      ['id', 'situacao', 'origem', 'plataforma', 'hashCodigo', 'agendamentoAtual', 'versao', 'enviadoEm', 'primeiroAgendamentoEm', 'conflitoEm']
+        .forEach((campo) => afirmarIgual(volta[campo], caso[campo], campo));
+      afirmarIgual(valoresDoCaso(caso).length, CABECALHOS_ESTADO[ABAS_ESTADO.CASOS].length, 'colunas');
+      const a = {
+        linha: 0, id: 'g1', empresa: 'empresa-a', casos: ['k1', 'k2'], colaborador: 'c1', servico: 1944, atendente: 140810, dataHora: '2027-01-05 09:30',
+        idAz: '9001', hashAz: 'h1', situacao: 'ATIVO', chave: 'ag-k1-0-2027-01-05T0930', cancelamentoPendente: '', origem: 'SISTEMA', criadoEm: T_INC3, encerradoEm: null,
+      };
+      const valores = valoresDoAgendamento(a).map((v) => (typeof v === 'string' && v.startsWith("'") ? v.slice(1) : v));
+      const lido = agendamentoDaLinha({ linha: 3, valores });
+      afirmarIgual(`${lido.casos.join()}|${lido.dataHora}|${lido.idAz}|${lido.servico}`, 'k1,k2|2027-01-05 09:30|9001|1944', 'agendamento');
+      afirmarIgual(valoresDoAgendamento(a).length, CABECALHOS_ESTADO[ABAS_ESTADO.AGENDAMENTOS].length, 'colunas do agendamento');
+    }],
+  ]);
+};
+
+/** @returns {ResultadoCaso[]} */
+const testesAgendaColaborador = () => {
+  const config = configTeste();
+  const janela = janelaDeAgenda(config, T_INC3);
+  return rodarSuite('Agenda e tela do colaborador (5.2 a 5.5, 7.2)', [
+    ['Janela de 1 h a 7 dias: datas e horários fora ficam de fora', () => {
+      afirmarIgual(dataHoraLocal(janela.de), '2027-01-04 09:00', 'de');
+      afirmarIgual(dataHoraLocal(janela.ate), '2027-01-11 08:00', 'até');
+      afirmarIgual(datasNaJanela(['2027-01-03', '2027-01-04', '2027-01-11', '2027-01-12', 'x'], janela).join(), '2027-01-04,2027-01-11', 'datas');
+      afirmarIgual(horariosNaJanela('2027-01-04', ['08:30', '09:00', '14:00'], janela).join(), '09:00,14:00', 'hoje');
+      afirmarIgual(horariosNaJanela('2027-01-11', ['07:30', '08:00', '08:30'], janela).join(), '07:30,08:00', 'último dia');
+      afirmarIgual(mesesDaJanela(janelaDeAgenda(config, Date.UTC(2027, 0, 28, 12))).join(), '2027-01,2027-02', 'virada do mês');
+    }],
+    ['Horário pedido: formato estrito; chave de idempotência estável, nova depois de cancelar', () => {
+      afirmarIgual(lerHorarioPedido({ data: '2027-01-05', hora: '09:30' }).dataHora, '2027-01-05 09:30', 'ok');
+      [{ data: '05/01/2027', hora: '09:30' }, { data: '2027-02-30', hora: '09:30' }, { data: '2027-01-05', hora: '9:30' }, {}]
+        .forEach((d, i) => afirmarLanca(() => lerHorarioPedido(d), ehCodigo(CODIGOS_ERRO.REQUISICAO_INVALIDA), `inválido ${i}`));
+      const a = chaveIdempotenciaAgenda('ag', 'k1', 0, '2027-01-05 09:30');
+      afirmarIgual(a, chaveIdempotenciaAgenda('ag', 'k1', 0, '2027-01-05 09:30'), 'dois cliques, mesma chave');
+      afirmarIgual(a === chaveIdempotenciaAgenda('ag', 'k1', 1, '2027-01-05 09:30'), false, 'depois de cancelar, outra');
+      afirmarIgual(/^[A-Za-z0-9-]+$/.test(a), true, 'só letras, números e hífen');
+    }],
+    ['Consulta na tela: destaque de 10 min antes até o fim; remarcar só antes do início; orientação com a médica', () => {
+      const c = consultaParaTela(config, ['2027-01-05 09:30'], T_INC3);
+      const inicio = instanteDaDataHora('2027-01-05 09:30');
+      afirmarIgual(`${c.inicio === inicio}|${c.destaqueDe === inicio - (10 * MIN_MS)}|${c.fim === inicio + (30 * MIN_MS)}|${c.podeAlterar}`, 'true|true|true|true', 'janela');
+      afirmarIgual(c.orientacao, 'No dia 05/01, às 09:30, abra o aplicativo MediQuo e procure a médica Dra. Teste.', 'orientação');
+      afirmarIgual(consultaParaTela(config, ['2027-01-05 09:30'], inicio + MIN_MS).podeAlterar, false, 'durante');
+      afirmarIgual(consultaParaTela(config, ['2027-01-05 09:30'], inicio + (31 * MIN_MS)), null, 'terminou');
+      afirmarIgual(consultaParaTela(config, ['2027-01-07 10:00', '2027-01-05 09:30'], T_INC3).dataHora, '2027-01-05 09:30', 'a mais próxima');
+    }],
+    ['Estado da tela: histórico com as marcas, pendência e conflito; sem ID, CID ou arquivo', () => {
+      const resumo = {
+        c: [
+          { e: T_INC3, s: SITUACOES_CASO.PENDENTE, f: true }, { e: T_INC3 - (40 * 24 * HORA_MS), s: SITUACOES_CASO.DECLARACAO, f: false },
+          { e: T_INC3 - (60 * 24 * HORA_MS), s: SITUACOES_CASO.ENCERRADO, f: false }, { e: T_INC3 - (90 * 24 * HORA_MS), s: SITUACOES_CASO.CONCLUIDO, f: false },
+        ],
+        a: [],
+      };
+      const e = montarEstadoColaborador(config, 'empresa-a', resumo, T_INC3);
+      afirmarIgual(`${e.pendente}|${e.conflito}|${e.primeiroEnvio}|${e.agenda.disponivel}`, 'true|true|false|true', 'flags');
+      afirmarIgual(e.historico.map((h) => `${h.tipo}:${h.marca}`).join(), 'atestado:falta_agendar,declaracao:,atestado:encerrado,atestado:', 'histórico');
+      afirmarIgual(e.historico[0].data, '2027-01-04', 'data do envio');
+      afirmarIgual(/"k\d|"id"|arquivo|"cid"|"dias"|leitura/i.test(JSON.stringify(e)), false, 'sem dado de saúde nem ID');
+      afirmarIgual(montarEstadoColaborador(config, 'empresa-c', { c: [], a: [] }, T_INC3).agenda.disponivel, false, 'empresa sem serviço');
+    }],
+    ['Resumo para o cache: casos do mais novo ao mais antigo e só as consultas ativas', () => {
+      const r = resumoDaPessoa({
+        casos: [{ enviadoEm: 1, situacao: 'AGENDADO', conflitoEm: null }, { enviadoEm: 2, situacao: 'PENDENTE_AGENDAMENTO', conflitoEm: 5 }],
+        agendamentos: [{ situacao: 'ATIVO', dataHora: '2027-01-05 09:30' }, { situacao: 'REAGENDADO', dataHora: '2027-01-04 10:00' }],
+      });
+      afirmarIgual(JSON.stringify(r), '{"c":[{"e":2,"s":"PENDENTE_AGENDAMENTO","f":true},{"e":1,"s":"AGENDADO","f":false}],"a":["2027-01-05 09:30"]}', 'resumo');
+    }],
+    ['Consulta marcada que ainda não começou (D13) e texto com marcadores', () => {
+      const ags = [
+        { situacao: 'ATIVO', dataHora: '2027-01-04 07:00', id: 'passado' }, { situacao: 'ATIVO', dataHora: '2027-01-06 10:00', id: 'g2' },
+        { situacao: 'CANCELADO_COLAB', dataHora: '2027-01-05 10:00', id: 'g3' },
+      ];
+      afirmarIgual(consultaFuturaAtiva(ags, T_INC3).id, 'g2', 'futura');
+      afirmarIgual(consultaFuturaAtiva(ags.slice(0, 1), T_INC3), null, 'só passada');
+      afirmarIgual(preencherTexto('No dia {data}, {x}.', { data: '05/01' }), 'No dia 05/01, {x}.', 'marcadores');
+    }],
+  ]);
+};
+
+/** @returns {ResultadoCaso[]} */
+const testesEnvio = () => {
+  const invalido = ehCodigo(CODIGOS_ERRO.ARQUIVO_INVALIDO);
+  const b64 = (texto) => Utilities.base64Encode(texto);
+  return rodarSuite('Envio do atestado (5.1, 8.2, D26)', [
+    ['PDF: só com %PDF- nos primeiros 1024 bytes, base64 limpo e até 5 MB', () => {
+      afirmarIgual(bytesDoPdfEnviado(b64(`%PDF-1.4\n${'x'.repeat(300)}`)).length > 300, true, 'PDF');
+      afirmarIgual(bytesDoPdfEnviado(b64(`lixo antes %PDF-1.7 ${'x'.repeat(50)}`)).length > 0, true, 'lixo antes do cabeçalho');
+      [b64('não é PDF'), b64(`${'x'.repeat(1100)}%PDF-`), 'a b c', '', 42].forEach((v, i) => afirmarLanca(() => bytesDoPdfEnviado(v), invalido, `recusado ${i}`));
+      afirmarLanca(() => bytesDoPdfEnviado('A'.repeat((Math.ceil(DRIVE.ARQUIVO_MAX_BYTES / 3) * 4) + 8)), invalido, 'acima de 5 MB');
+    }],
+    ['Indício de tipo: só valores conhecidos (o resto vira "sem indício")', () => {
+      afirmarIgual(['atestado', 'declaracao', 'indefinido', 'DECLARACAO', '<x>', undefined].map(lerIndicioTipo).join(), 'atestado,declaracao,indefinido,,,', 'indícios');
+    }],
+    ['Documento do link: PDF, JSON ou HTML; pequeno ou outro formato não conta', () => {
+      const tipo = (texto) => (tipoDoDocumento(Utilities.newBlob(texto).getBytes(), texto) || { extensao: 'nada' }).extensao;
+      afirmarIgual(tipo(`%PDF-1.7 ${'x'.repeat(300)}`), 'pdf', 'pdf');
+      afirmarIgual(tipo(JSON.stringify({ a: 'x'.repeat(300) })), 'json', 'json');
+      afirmarIgual(tipo(`<!DOCTYPE html><html>${'x'.repeat(300)}</html>`), 'html', 'html');
+      afirmarIgual(tipo('<html></html>'), 'nada', 'pequeno');
+      afirmarIgual(tipo('x'.repeat(400)), 'nada', 'outro');
+    }],
+    ['Redirecionamento só dentro dos domínios da plataforma, em HTTPS', () => {
+      const d = ['assistant.memed.com.br'];
+      afirmarIgual(destinoPermitido('/p/abc/receita', 'assistant.memed.com.br', d), 'https://assistant.memed.com.br/p/abc/receita', 'relativo');
+      afirmarIgual(destinoPermitido('https://assistant.memed.com.br/x', 'assistant.memed.com.br', d), 'https://assistant.memed.com.br/x', 'absoluto');
+      ['https://evil.com/x', 'http://assistant.memed.com.br/x', 'https://assistant.memed.com.br.evil.com/x', 'https://user@evil.com/x', '//evil.com/x', 'x']
+        .forEach((l, i) => afirmarIgual(destinoPermitido(l, 'assistant.memed.com.br', d), null, `fora ${i}`));
+    }],
+    ['Envio repetido: mesmo arquivo ou mesmo código, só com o caso em andamento', () => {
+      const situacao = {
+        casos: [
+          { situacao: 'PENDENTE_AGENDAMENTO', sha256: 'aaa', hashCodigo: '' }, { situacao: 'AGENDADO', sha256: 'bbb', hashCodigo: 'cod1' },
+          { situacao: 'CONCLUIDO', sha256: 'ccc', hashCodigo: '' },
+        ],
+        agendamentos: [],
+      };
+      afirmarIgual(Boolean(envioRepetido(situacao, { sha256: 'aaa', hashCodigo: '' })), true, 'mesmo PDF');
+      afirmarIgual(Boolean(envioRepetido(situacao, { sha256: 'zzz', hashCodigo: 'cod1' })), true, 'mesmo código');
+      afirmarIgual(Boolean(envioRepetido(situacao, { sha256: 'ccc', hashCodigo: '' })), false, 'caso concluído não conta');
+      afirmarLanca(() => exigirSemPendencia(situacao), ehCodigo(CODIGOS_ERRO.ENVIO_PENDENTE), 'um pendente por vez');
+    }],
+  ]);
+};
+
+/** @returns {ResultadoCaso[]} */
+const testesReconciliacao = () => {
+  const janela = { de: T_INC3 - (2 * HORA_MS), ate: T_INC3 + (8 * 24 * HORA_MS) };
+  const nosso = (c = {}) => ({
+    linha: 2, id: 'g1', empresa: 'empresa-a', casos: ['k1'], colaborador: 'c1', servico: 1944, atendente: 1, dataHora: '2027-01-05 09:30',
+    idAz: '1', hashAz: 'h1', situacao: 'ATIVO', chave: '', cancelamentoPendente: '', origem: 'SISTEMA', criadoEm: T_INC3, encerradoEm: null, ...c,
+  });
+  const dele = (c = {}) => ({
+    empresa: 'empresa-a', id: '1', hash: 'h1', dataHora: '2027-01-05 09:30', cancelado: false, telefone: '5534997758727', servico: 1944, ...c,
+  });
+  const colaboradores = [
+    { id: 'c1', empresa: 'empresa-a', telefone: '34997758727', ativo: true }, { id: 'c2', empresa: 'empresa-a', telefone: '34991112222', ativo: true },
+  ];
+  const planejar = (nossos, deles, comPendencia = []) => planejarReconciliacao({
+    nossos, deles, colaboradores, comPendencia: new Set(comPendencia), janela,
+  }).map((a) => `${a.tipo}${a.az ? `:${a.az.hash}` : ''}`).join();
+  const A = ACOES_RECONCILIACAO;
+  return rodarSuite('Reconciliação com o AgendaZap (7.2)', [
+    ['Sem mudança: nada a fazer', () => afirmarIgual(planejar([nosso()], [dele()]), '', 'nada')],
+    ['Cancelado por fora volta a pendente; outro horário no mesmo agendamento é adotado', () => {
+      afirmarIgual(planejar([nosso()], [dele({ cancelado: true })]), A.CANCELADO_FORA, 'cancelado');
+      afirmarIgual(planejar([nosso()], [dele({ dataHora: '2027-01-06 10:00' })]), `${A.HORARIO_MUDOU}:h1`, 'horário');
+    }],
+    ['Remarcado por fora: um novo do mesmo telefone é adotado; dois são ambíguos', () => {
+      const novo = dele({ id: '2', hash: 'h2', dataHora: '2027-01-06 14:00' });
+      afirmarIgual(planejar([nosso()], [dele({ cancelado: true }), novo]), `${A.ADOTAR_REMARCACAO}:h2`, 'adota');
+      afirmarIgual(planejar([nosso()], [dele({ cancelado: true }), novo, dele({ id: '3', hash: 'h3', dataHora: '2027-01-07 14:00' })]), A.REMARCACAO_AMBIGUA, 'ambígua');
+    }],
+    ['Desconhecido: adota se o telefone for de uma única pessoa com pendência; senão avisa o admin', () => {
+      const desconhecido = dele({ id: '9', hash: 'h9' });
+      afirmarIgual(planejar([], [desconhecido], ['c1']), `${A.ADOTAR}:h9`, 'adota');
+      afirmarIgual(planejar([], [desconhecido], []), `${A.FORA}:h9`, 'sem pendência');
+      afirmarIgual(planejar([], [dele({ hash: 'h8', telefone: '5511900000000' })], ['c1']), `${A.FORA}:h8`, 'telefone desconhecido');
+      afirmarIgual(planejar([], [dele({ hash: 'h7', cancelado: true })], ['c1']), '', 'cancelado desconhecido é ignorado');
+      afirmarIgual(planejar([], [dele({ hash: 'h6', dataHora: '2027-03-01 09:00' })], ['c1']), '', 'fora da janela');
+    }],
+    ['Cancelamento pendente que já aparece cancelado: confirmado; já conhecido não vira "de fora"', () => {
+      afirmarIgual(planejar([nosso({ situacao: 'REAGENDADO', cancelamentoPendente: 'R' })], [dele({ cancelado: true })]), A.CANCELAMENTO_CONFIRMADO, 'confirmado');
+      afirmarIgual(planejar([nosso({ situacao: 'CANCELADO_COLAB' })], [dele()]), '', 'conhecido');
+    }],
+    ['Item da lista vira a forma interna (data sem segundos, telefone só dígitos)', () => {
+      const a = agendamentoAzDaLista({
+        id: 10, hash: 'x', data_inicio: '2027-01-05 09:30:00', cancelado: 'S', cliente: { telefone: '+55 34 99775-8727' }, servico: { id: 1944 },
+      }, 'empresa-a');
+      afirmarIgual(`${a.dataHora}|${a.cancelado}|${a.telefone}|${a.servico}`, '2027-01-05 09:30|true|5534997758727|1944', 'forma');
+      afirmarIgual(dataHoraFiltroAz(T_INC3), '04/01/2027 08:00', 'filtro do AgendaZap');
+    }],
+  ]);
+};
+
+/** @returns {ResultadoCaso[]} */
+const testesConfigIncremento3 = () => {
+  const bruta = configBrutaTeste();
+  return rodarSuite('Configuração da agenda, textos e plataformas', [
+    ['Serviço e atendente da consulta por empresa; sem eles, aviso (o agendamento fica indisponível)', () => {
+      const c = configTeste();
+      afirmarIgual(`${c.empresas['empresa-a'].consulta.servico}|${c.empresas['empresa-a'].consulta.atendente}`, '1|2', 'empresa-a');
+      afirmarIgual(`${idAgendaZap(' 1944 ')}|${idAgendaZap('19a')}|${idAgendaZap('')}`, '1944|0|0', 'IDs');
+      const sem = validarConfig({ ...bruta, empresas: [['empresa-a', 'A', 'portal-a', '', '', '', '', '', 'sim']] });
+      afirmarIgual(sem.avisos.some((a) => /sem serviço ou atendente/.test(a)), true, 'aviso');
+      afirmarIgual(c.consulta.duracaoMinutos, 30, 'duração');
+      afirmarLanca(() => validarConfig(trocarParametro(bruta, CHAVES_CONFIG.consultaDuracao, '2')), ehConfigError, 'duração curta');
+    }],
+    ['Textos: os da aba valem; chave faltando vale o padrão, com aviso', () => {
+      const r = lerTextosConfig([['aviso_cid', 'Texto novo'], ['', 'x']]);
+      afirmarIgual(r.textos.aviso_cid, 'Texto novo', 'da aba');
+      afirmarIgual(r.textos.link_nao_abre, 'Não conseguimos abrir este link. Envie o PDF do atestado.', 'padrão');
+      afirmarIgual(r.avisos.length, 1, 'um aviso');
+      afirmarIgual(lerTextosConfig(TEXTOS_PADRAO.map((l) => [...l])).avisos.length, 0, 'completa');
+    }],
+    ['Plataformas da aba: linhas inválidas ficam de fora com aviso', () => {
+      const r = lerPlataformasConfig([
+        ...linhasPlataformasPadrao(),
+        ['outra', 'Outra', 'evil', '/p/{codigo}', '', '', '', 'sim'], ['mevo', 'Repetida', 're.x.com', '/{codigo}', '', '', '', 'sim'],
+        ['sem', 'Sem código', 'a.com.br', '/p/', '', '', '', 'sim'], ['val', 'Val', 'a.com.br', '/{codigo}', '', 'http://x.com/{token}', '', 'sim'],
+      ]);
+      afirmarIgual(r.plataformas.map((p) => p.id).join(), 'mevo,memed', 'válidas');
+      afirmarIgual(r.avisos.length, 4, 'avisos');
+      afirmarIgual(r.plataformas[0].parametros.join(), 'hash', 'parâmetros');
+      afirmarIgual(reconhecerLink('https://re.mevosaude.com.br/AB12CD3', r.plataformas).ok, true, 'reconhece pela aba');
+    }],
+    ['Verificação da agenda: médica e última reconciliação', () => {
+      const c = configTeste();
+      afirmarIgual(linhasDaAgenda(c, T_INC3 - (5 * MIN_MS), T_INC3).map(([s]) => s).join(), '✅,✅', 'em dia');
+      afirmarIgual(linhasDaAgenda(c, T_INC3 - (45 * MIN_MS), T_INC3)[1][0], '⚠️', 'parada');
+      afirmarIgual(linhasDaAgenda(c, null, T_INC3)[1][0], '⚠️', 'nunca rodou');
+      afirmarIgual(linhasDaAgenda({ ...c, acessos: [] }, T_INC3, T_INC3)[0][0], '⚠️', 'sem médica');
+    }],
+  ]);
+};
+
+/** @returns {ResultadoCaso[]} */
+const testesSuporteEHttpColaborador = () => rodarSuite('Suporte e ações do colaborador', [
+  ['Código curto: 8 caracteres hexadecimais, maiúsculas e espaços ignorados', () => {
+    afirmarIgual(`${normalizarCodigoCurto(' 0A1B2C3D ')}|${normalizarCodigoCurto('0a1b')}|${normalizarCodigoCurto('zzzzzzzz')}`, '0a1b2c3d||', 'código');
+  }],
+  ['Linha do tempo em ordem; o caso aparece sem leitura nem CID', () => {
+    const linhas = montarLinhaDoTempo([
+      { instante: T_INC3 + 1000, fonte: 'Histórico', texto: 'b' }, { instante: T_INC3, fonte: 'Caso', texto: 'a' },
+    ]);
+    afirmarIgual(linhas.map((l) => l.slice(-1)).join(), 'a,b', 'ordem');
+    const caso = { ...casoEnviadoTeste(), leitura: { cid: { valor: 'J11' } }, correcao: { cid: 'M54.5' } };
+    afirmarIgual(/J11|M54/.test(JSON.stringify(registrosDoCaso(caso))), false, 'sem CID');
+  }],
+  ['Ações do colaborador exigem sessão de colaborador; RH, médica e admin não as usam', () => {
+    const acoes = obterAcoes();
+    const colab = ['colab.estado', 'colab.enviarPdf', 'colab.enviarLink', 'colab.datas', 'colab.horarios', 'colab.agendar', 'colab.remarcar', 'colab.cancelar'];
+    colab.forEach((acao) => {
+      afirmarIgual(acoes[acao].sessao, REQUISITOS.COLABORADOR, acao);
+      const r = tratarRequisicao(eventoPost({ acao, cid: Utilities.getUuid().toLowerCase(), dados: {} }));
+      afirmarIgual(r.codigo, 'SESSAO_INVALIDA', `${acao} sem token`);
+    });
+    [PAPEIS.RH, PAPEIS.MEDICA, PAPEIS.ADMIN].forEach((papel) => afirmarIgual(sessaoAtende(sessaoTeste({ papel }), REQUISITOS.COLABORADOR), false, papel));
+  }],
+  ['Data e hora local ↔ instante, e soma de dias', () => {
+    afirmarIgual(instanteDaDataHora('2027-01-04 08:00'), T_INC3, 'instante');
+    afirmarIgual(dataHoraLocal(T_INC3), '2027-01-04 08:00', 'volta');
+    afirmarIgual(`${instanteDaDataHora('2027-02-30 08:00')}|${instanteDaDataHora('2027-01-04 8:00')}`, 'null|null', 'inválidas');
+    afirmarIgual(`${somarDiasIso('2027-01-31', 1)}|${somarDiasIso('2028-02-28', 1)}|${somarDiasIso('2027-03-01', -1)}`, '2027-02-01|2028-02-29|2027-02-28', 'dias');
+  }],
+]);
+
 /* ───────────────────────── Entrada ───────────────────────── */
 
 /**
@@ -1342,6 +1670,8 @@ const executarTestes = () => {
     ...testesTextoIncremento1(), ...testesAcessos(), ...testesTemas(), ...testesBloqueio(), ...testesSessao(),
     ...testesAuth(), ...testesColaboradoresIndice(), ...testesLogClienteIncremento1(),
     ...testesUnidades(), ...testesCadastroRegras(), ...testesImportacao(), ...testesCadastroManual(),
+    ...testesCasos(), ...testesAgendaColaborador(), ...testesEnvio(), ...testesReconciliacao(), ...testesConfigIncremento3(),
+    ...testesSuporteEHttpColaborador(),
   ];
   const falhas = resultados.filter((r) => !r.ok);
   return { resultados, falhas, resumo: `${resultados.length - falhas.length}/${resultados.length} testes passaram` };

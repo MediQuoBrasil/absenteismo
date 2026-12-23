@@ -11,6 +11,8 @@
  * Erros: rede, timeout, 5xx e 429 → transitório (até 3 tentativas, com espera de 0,5 s e 1 s);
  * horário recusado → HORARIO; CPF já cadastrado → CPF_REPETIDO; outros 4xx → permanente.
  * O corpo da resposta de erro vai só para o log técnico (até 300 caracteres).
+ * Incremento 3: criar e cancelar devolvem também tempo e tentativas (para a aba Integracoes), e o
+ * formato de data dos filtros da lista (`dd/mm/aaaa hh:mm`).
  */
 
 /**
@@ -268,6 +270,8 @@ const datasDisponiveisAz = (servico, atendente, mes) => {
  * @property {string} resultado  Um de RESULTADOS_AZ.
  * @property {string} motivo
  * @property {number} status
+ * @property {number} ms
+ * @property {number} tentativas
  * @property {string} [id]
  * @property {string} [hash]
  */
@@ -279,7 +283,9 @@ const datasDisponiveisAz = (servico, atendente, mes) => {
  */
 const criarAgendamentoAz = (pedido) => {
   const campo = campoCpfDoServico(pedido.servico);
-  const { status, json } = chamarAgendaZap('post', '/agendamentos', {
+  const {
+    status, json, ms, tentativas,
+  } = chamarAgendaZap('post', '/agendamentos', {
     idempotencia: pedido.chave,
     corpo: {
       id_servico: pedido.servico,
@@ -293,10 +299,14 @@ const criarAgendamentoAz = (pedido) => {
     },
   });
   const { resultado, motivo } = classificarRespostaAz(status, json);
-  if (resultado !== RESULTADOS_AZ.SUCESSO) return { resultado, motivo, status };
+  if (resultado !== RESULTADOS_AZ.SUCESSO) {
+    return {
+      resultado, motivo, status, ms, tentativas,
+    };
+  }
   const agendamento = json.agendamento || {};
   return {
-    resultado, motivo, status, id: String(agendamento.id ?? ''), hash: String(agendamento.hash ?? ''),
+    resultado, motivo, status, ms, tentativas, id: String(agendamento.id ?? ''), hash: String(agendamento.hash ?? ''),
   };
 };
 
@@ -310,11 +320,15 @@ const criarAgendamentoAz = (pedido) => {
  */
 const cancelarAgendamentoAz = (hash, statusCancelamento, notas) => {
   if (!STATUS_CANCELAMENTO_AZ.includes(statusCancelamento)) throw new Error(`status de cancelamento inválido: ${statusCancelamento}`);
-  const { status, json } = chamarAgendaZap('patch', '/editar_agendamento', {
+  const {
+    status, json, ms, tentativas,
+  } = chamarAgendaZap('patch', '/editar_agendamento', {
     corpo: { hash, status_agendamento: statusCancelamento, notes: notas },
   });
   const { resultado, motivo } = classificarRespostaAz(status, json);
-  return { resultado, motivo, status };
+  return {
+    resultado, motivo, status, ms, tentativas,
+  };
 };
 
 /**
@@ -326,4 +340,14 @@ const listarAgendamentosAz = (query) => {
   const { status, json } = chamarAgendaZap('get', '/lista_agendamentos', { query });
   if (status !== 200 || !json || !Array.isArray(json.agendamentos)) return null;
   return json.agendamentos;
+};
+
+/**
+ * `dd/mm/aaaa hh:mm` local, formato dos filtros de período do `/lista_agendamentos`.
+ * @param {number} instante
+ * @returns {string}
+ */
+const dataHoraFiltroAz = (instante) => {
+  const p = partesLocais(instante);
+  return `${doisDigitos(p.dia)}/${doisDigitos(p.mes)}/${p.ano} ${doisDigitos(p.hora)}:${doisDigitos(p.minuto)}`;
 };

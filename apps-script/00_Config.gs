@@ -5,8 +5,9 @@
  * (produção e teste, D21), planilha de logs por ano (D18), códigos de endereço lidos de `Empresas`.
  *
  * Fonte: a planilha de configuração que hospeda este script. Validadas: `Parametros`, `Empresas`
- * (códigos de endereço, nome, aparência e tema), `Temas` e `Acessos` (Incremento 1) e `Unidades`
- * (Incremento 2); as demais abas ganham validação nos incrementos que as usam. Erro em Parametros ou nos códigos de endereço para
+ * (códigos de endereço, nome, aparência e tema), `Temas` e `Acessos` (Incremento 1), `Unidades`
+ * (Incremento 2) e, no Incremento 3, serviço e atendente da consulta de cada empresa, `Textos` e
+ * `Plataformas`; as demais abas ganham validação nos incrementos que as usam. Erro em Parametros ou nos códigos de endereço para
  * a operação (ConfigError). Tema, acesso ou unidade inválidos não param: a linha fica de fora (ou
  * vale MediQuo) e vira aviso em `config.avisos`, mostrado na verificação e na tela do admin.
  *
@@ -89,6 +90,7 @@ const CHAVES_CONFIG = Object.freeze({
   lembreteFim: 'lembrete.fim',
   lembretePorMinuto: 'lembrete.por_minuto',
   consultaDestaqueAntes: 'consulta.destaque_antes_minutos',
+  consultaDuracao: 'consulta.duracao_minutos',
 });
 
 /**
@@ -148,12 +150,14 @@ const normalizarCodigoEndereco = (valor) => normalizarEspacos(valor).toLowerCase
  * @property {{lembretes: boolean, reconciliacao: boolean}} pausas
  * @property {{antecedenciaMinutos: number, janelaDias: number}} agenda
  * @property {{inicio: HoraMinuto, fim: HoraMinuto, porMinuto: number}} lembrete
- * @property {{destaqueAntesMinutos: number}} consulta
+ * @property {{destaqueAntesMinutos: number, duracaoMinutos: number}} consulta
  * @property {Record<string, EnderecoEmpresa>} enderecos  Código → empresa ativa e frente.
  * @property {Record<string, EmpresaConfig>} empresas    ID → empresa (ativas e inativas).
  * @property {Record<string, TemaConfig>} temas          ID → tema.
  * @property {AcessoConfig[]} acessos                    Linhas válidas da aba Acessos.
  * @property {Record<string, UnidadeConfig[]>} unidades  ID da empresa → unidades válidas.
+ * @property {Record<string, string>} textos             Chave → texto ao colaborador (aba Textos).
+ * @property {Plataforma[]} plataformas                  Linhas válidas da aba Plataformas.
  * @property {string[]} avisos                           Linhas ignoradas ou que valem MediQuo, sem dado pessoal.
  */
 
@@ -165,6 +169,8 @@ const normalizarCodigoEndereco = (valor) => normalizarEspacos(valor).toLowerCase
  * @property {Array<Array<string>>} [temas]     Linhas da aba Temas (4 colunas).
  * @property {Array<Array<string>>} [acessos]   Linhas da aba Acessos (9 colunas).
  * @property {Array<Array<string>>} [unidades]  Linhas da aba Unidades (4 colunas).
+ * @property {Array<Array<string>>} [textos]    Linhas da aba Textos (2 colunas). Ausente = textos padrão.
+ * @property {Array<Array<string>>} [plataformas] Linhas da aba Plataformas (8 colunas). Ausente = plataformas padrão.
  */
 
 /* ───────────────────────── Leitores de valor (puros) ───────────────────────── */
@@ -340,6 +346,29 @@ const lerEnderecosConfig = (linhas) => {
 };
 
 /**
+ * Textos ao colaborador (aba Textos): chave → texto. A aba é criada pela instalação com os textos
+ * padrão (`TEXTOS_PADRAO`, 82_Instalacao.gs). Chave que falta ou ficou vazia vale o texto padrão, com
+ * aviso (aparece no "Verificar sistema" e no "Recarregar configuração"): um texto ausente nunca impede o
+ * envio nem o agendamento. Sem a aba lida (`undefined`, só nos testes), valem os padrões, sem aviso.
+ * @param {Array<Array<string>>|undefined} linhas
+ * @returns {{textos: Record<string, string>, avisos: string[]}}
+ */
+const lerTextosConfig = (linhas) => {
+  const padrao = Object.fromEntries(TEXTOS_PADRAO.map(([chave, texto]) => [chave, texto]));
+  if (linhas === undefined) return { textos: padrao, avisos: [] };
+  const lidos = linhas.reduce((acc, linha) => {
+    const chave = normalizarEspacos(linha[0]);
+    const texto = normalizarEspacos(linha[1]);
+    return chave === '' || texto === '' ? acc : { ...acc, [chave]: texto.slice(0, 1000) };
+  }, {});
+  const faltando = Object.keys(padrao).filter((chave) => lidos[chave] === undefined);
+  return {
+    textos: { ...padrao, ...lidos },
+    avisos: faltando.length > 0 ? [`${ABAS_CONFIG.TEXTOS}: sem ${faltando.join(', ')} (vale o texto padrão)`] : [],
+  };
+};
+
+/**
  * Valida e tipa a configuração. Pura: testável sem planilhas.
  * @param {ConfigBruta} bruta
  * @returns {ConfigSistema}
@@ -363,6 +392,8 @@ const validarConfig = (bruta) => {
   const { empresas, avisos: avisosEmpresas } = lerEmpresasConfig(bruta.empresas, temas);
   const { acessos, avisos: avisosAcessos } = lerAcessosConfig(bruta.acessos || [], empresas);
   const { unidades, avisos: avisosUnidades } = lerUnidadesConfig(bruta.unidades || [], empresas);
+  const { textos, avisos: avisosTextos } = lerTextosConfig(bruta.textos);
+  const { plataformas, avisos: avisosPlataformas } = lerPlataformasConfig(bruta.plataformas);
   return {
     planilhas: {
       estadoId: lerIdDriveConfig(p, C.estadoId),
@@ -382,13 +413,21 @@ const validarConfig = (bruta) => {
       janelaDias: lerInteiroConfig(p, C.agendaJanelaDias, 1, 30),
     },
     lembrete,
-    consulta: { destaqueAntesMinutos: lerInteiroConfig(p, C.consultaDestaqueAntes, 0, 120) },
+    consulta: {
+      destaqueAntesMinutos: lerInteiroConfig(p, C.consultaDestaqueAntes, 0, 120),
+      duracaoMinutos: lerInteiroConfig(p, C.consultaDuracao, 5, 240),
+    },
     enderecos,
     empresas,
     temas,
     acessos,
     unidades,
-    avisos: [...avisosTemas, ...avisosEmpresas, ...avisosAcessos, ...avisosUnidades],
+    textos,
+    plataformas,
+    avisos: [
+      ...avisosTemas, ...avisosEmpresas, ...avisosAcessos, ...avisosUnidades, ...avisosDaAgenda(empresas, enderecos),
+      ...avisosTextos, ...avisosPlataformas,
+    ],
   };
 };
 
@@ -450,6 +489,8 @@ const lerConfigDasPlanilhas = () => {
     temas: lerCorpoAbaConfig(ss, ABAS_CONFIG.TEMAS),
     acessos: lerCorpoAbaConfig(ss, ABAS_CONFIG.ACESSOS),
     unidades: lerCorpoAbaConfig(ss, ABAS_CONFIG.UNIDADES),
+    textos: lerCorpoAbaConfig(ss, ABAS_CONFIG.TEXTOS),
+    plataformas: lerCorpoAbaConfig(ss, ABAS_CONFIG.PLATAFORMAS),
   });
   const ids = idsDoModo(config);
   abrirPlanilhaConfigurada(ids.estadoId, 'planilha de Estado do modo atual');

@@ -6,7 +6,8 @@
  * MediQuo, sem dizer que o endereço está errado, e nenhum login funciona nele.
  *
  * Incremento 1: login, tema da empresa, "Sair" e, no RH, a aparência. Incremento 2: no RH, as abas
- * Colaboradores e Cadastro (planilha e manual). Envio, agenda e painéis chegam nos incrementos seguintes.
+ * Colaboradores e Cadastro (planilha e manual). Incremento 3: no colaborador, envio do atestado,
+ * agenda, meus agendamentos, hora da consulta e histórico. Painéis chegam nos incrementos seguintes.
  */
 
 import codigoDoCaminho from '../api/endereco.js';
@@ -15,6 +16,7 @@ import iniciarFrente from '../comum/frente.js';
 import montarEscolhaAparencia from '../gestao/aparencia-view.js';
 import ligarGestaoCadastro from '../cadastro/gestao-cadastro.js';
 import ligarAbas from '../ui/abas.js';
+import ligarTelaColaborador from '../colaborador/tela-colaborador.js';
 import { porId } from '../ui/dom.js';
 
 /** Textos do login por frente. */
@@ -24,12 +26,21 @@ const LOGIN = Object.freeze({
 });
 
 /**
- * Tela do colaborador.
+ * Tela do colaborador, ligada uma vez (o contexto da página é o mesmo a cada login).
+ * @type {{tela: import('../colaborador/tela-colaborador.js').TelaColaborador|null, codigo: string}}
+ */
+const colaborador = { tela: null, codigo: '' };
+
+/**
+ * Tela do colaborador: saudação e o estado que o login ou a abertura já trouxe.
  * @param {Record<string, any>} estado
+ * @param {import('../comum/frente.js').ContextoFrente} contexto
  * @returns {void}
  */
-const abrirColaborador = (estado) => {
+const abrirColaborador = (estado, contexto) => {
   porId('colabSaudacao').textContent = estado.nome ? `Olá, ${estado.nome}` : 'Olá';
+  if (colaborador.tela === null) colaborador.tela = ligarTelaColaborador({ contexto, codigoEndereco: colaborador.codigo });
+  if (estado.colab) colaborador.tela.abrir(estado.colab);
 };
 
 /**
@@ -84,6 +95,7 @@ const iniciar = () => {
     porId('telaInicio').hidden = false;
     return;
   }
+  colaborador.codigo = codigo;
   const temas = criarTemaStore(codigo);
   const lembrado = temas.ler();
   aplicarTema(lembrado ? lembrado.tema : null);
@@ -100,7 +112,7 @@ const iniciar = () => {
       ? { acao: 'equipe.login', dados: { frente: 'rh', ...c } }
       : { acao: 'colab.login', dados: { cpf: c.cpf, nascimento: c.nascimento } }),
     apps: { colaborador: porId('telaColaborador'), rh: porId('telaRh') },
-    abrirApp: (frente, estado, contexto) => (frente === 'rh' ? abrirRh(estado, contexto) : abrirColaborador(estado)),
+    abrirApp: (frente, estado, contexto) => (frente === 'rh' ? abrirRh(estado, contexto) : abrirColaborador(estado, contexto)),
     botoesSair: { colaborador: porId('colabSair'), rh: porId('rhSair') },
   });
 };

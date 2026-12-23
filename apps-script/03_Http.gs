@@ -2,7 +2,8 @@
  * @file Entrada do Web App: valida a requisição e despacha a ação.
  *
  * Origem: nf-mediquo/apps-script/03_Http.gs. Mudou: registro de ações deste produto com o papel
- * exigido de cada uma (Incremento 2: cadastro de colaboradores), versão do backend no ping, endereço da página no envelope (a sessão fica presa
+ * exigido de cada uma (Incremento 2: cadastro de colaboradores; Incremento 3: envio e agenda do
+ * colaborador), versão do backend no ping, endereço da página no envelope (a sessão fica presa
  * a ele), papel e empresa no log técnico de toda ação e falha de sistema também na aba Falhas.
  *
  * POST (corpo JSON, enviado como text/plain pelo navegador para evitar preflight CORS):
@@ -111,6 +112,14 @@ const obterAcoes = () => Object.freeze({
   'colab.login': { executar: acaoColabLogin, sessao: null },
   'equipe.login': { executar: acaoEquipeLogin, sessao: null },
   'auth.sair': { executar: acaoSair, sessao: null },
+  'colab.estado': { executar: acaoColabEstado, sessao: REQUISITOS.COLABORADOR },
+  'colab.enviarPdf': { executar: acaoColabEnviarPdf, sessao: REQUISITOS.COLABORADOR },
+  'colab.enviarLink': { executar: acaoColabEnviarLink, sessao: REQUISITOS.COLABORADOR },
+  'colab.datas': { executar: acaoColabDatas, sessao: REQUISITOS.COLABORADOR },
+  'colab.horarios': { executar: acaoColabHorarios, sessao: REQUISITOS.COLABORADOR },
+  'colab.agendar': { executar: acaoColabAgendar, sessao: REQUISITOS.COLABORADOR },
+  'colab.remarcar': { executar: acaoColabRemarcar, sessao: REQUISITOS.COLABORADOR },
+  'colab.cancelar': { executar: acaoColabCancelar, sessao: REQUISITOS.COLABORADOR },
   'gestao.aparencia': { executar: acaoGestaoAparencia, sessao: REQUISITOS.GESTAO },
   'gestao.colaboradores': { executar: acaoGestaoColaboradores, sessao: REQUISITOS.GESTAO },
   'gestao.colaboradorSalvar': { executar: acaoGestaoColaboradorSalvar, sessao: REQUISITOS.GESTAO },

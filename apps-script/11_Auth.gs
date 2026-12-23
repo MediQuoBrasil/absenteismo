@@ -12,6 +12,9 @@
  * CPF que não pertence à tela: mesma mensagem de credencial errada, sem contar tentativa.
  * CPF da tela: tentativa contada sob lock; 3 falhas seguidas bloqueiam (12_Bloqueio.gs).
  *
+ * Incremento 3: o login e a abertura do colaborador já devolvem o estado da tela dele (histórico,
+ * pendência, consulta marcada e relógio do servidor), numa chamada só (prompt 12).
+ *
  * Papel, empresa e pessoa vêm sempre da sessão no servidor (13_Sessao.gs). A chamada não reconfere
  * o cadastro (D3); as sessões de equipe são conferidas com a aba Acessos já em memória (custo zero),
  * e mudanças lá também as encerram pelo gatilho da configuração.
@@ -74,6 +77,7 @@ const FRENTE_DO_PAPEL = Object.freeze({
  * @property {boolean} [temaEmpresa] RH: o tema da empresa está configurado.
  * @property {Array<{nome: string, ativa: boolean}>} [unidades] RH: unidades da empresa (cadastro e filtros).
  * @property {Array<Record<string, unknown>>} [empresas] Admin (cada uma com as unidades).
+ * @property {EstadoColaborador} [colab]  Colaborador: o que a primeira tela precisa (sem dado de saúde).
  */
 
 /* ───────────────────────── Regras (puras) ───────────────────────── */
@@ -185,6 +189,18 @@ const estadoDaSessao = (config, sessao) => {
   return base;
 };
 
+/**
+ * Estado da sessão com o que a primeira tela precisa: no colaborador, o estado da tela dele (lê o
+ * cache `col:` ou a planilha); nas outras frentes, igual a `estadoDaSessao`.
+ * @param {ConfigSistema} config
+ * @param {Sessao} sessao
+ * @param {number} instante
+ * @returns {EstadoSessao}
+ */
+const estadoDaSessaoParaTela = (config, sessao, instante) => (sessao.papel === PAPEIS.COLABORADOR
+  ? { ...estadoDaSessao(config, sessao), colab: estadoDoColaborador(config, sessao, instante) }
+  : estadoDaSessao(config, sessao));
+
 /* ───────────────────────── Sessão nas ações ───────────────────────── */
 
 /**
@@ -291,7 +307,7 @@ const erroDaTentativa = (decisao) => (decisao.resultado === RESULTADOS_TENTATIVA
  * @returns {{token: string, sessao: EstadoSessao, teste: boolean, agora: number}}
  */
 const respostaDoLogin = (config, criada, instante) => ({
-  token: criada.token, sessao: estadoDaSessao(config, criada.sessao), teste: config.teste.ativo, agora: instante,
+  token: criada.token, sessao: estadoDaSessaoParaTela(config, criada.sessao, instante), teste: config.teste.ativo, agora: instante,
 });
 
 /**
@@ -389,7 +405,7 @@ const acaoInicioAbrir = (dados, contexto) => {
   if (SESSAO.PADRAO_TOKEN.test(contexto.token)) {
     try {
       const lida = conferirSessao(config, REQUISITOS.QUALQUER, contexto.token, contexto.endereco, contexto.instante);
-      sessao = FRENTE_DO_PAPEL[lida.papel] === frente ? estadoDaSessao(config, lida) : null;
+      sessao = FRENTE_DO_PAPEL[lida.papel] === frente ? estadoDaSessaoParaTela(config, lida, contexto.instante) : null;
     } catch (erro) {
       if (!(erro instanceof ErroApp) || erro.codigo !== CODIGOS_ERRO.SESSAO_INVALIDA) throw erro;
       logTecnico('info', 'auth', 'abertura com sessão inválida', { cid: contexto.cid, motivo: erro.message });

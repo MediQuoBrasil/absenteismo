@@ -6,7 +6,8 @@ Cada incremento acrescenta casos às suítes e atualiza a contagem esperada abai
 |---|---|---|
 | 0 · Fundação e diagnóstico | ✅ 61/61 | ✅ 18/18 |
 | 1 · Configuração, acessos, temas, login, bloqueio e desbloqueio | ✅ 97/97 | ✅ 36/36 |
-| 2 · Cadastro por planilha e manual | **✅ 121/121** | **✅ 47/47** |
+| 2 · Cadastro por planilha e manual | ✅ 121/121 | ✅ 47/47 |
+| 3 · Envio do atestado e agendamento | **✅ 153/153** | **✅ 56/56** |
 
 ---
 
@@ -203,11 +204,64 @@ Para o CSV do Excel: **Arquivo → Salvar como → CSV (separado por vírgulas)*
 | 15 | Enviar uma planilha com a Joana | Reativados **1**; ao gravar, a aba **Avisos** ganha uma linha `RH · Reativação · ABERTO`, e a Joana volta como ativa, com um segundo período |
 | 16 | Na aba **Casos** da planilha de Estado, incluir à mão uma linha: ID `teste`, Empresa (ID da empresa), Colaborador (ID da Pessoa Teste Um, coluna A da aba Colaboradores), Situação `PENDENTE_AGENDAMENTO`. Tentar **Inativar** a Pessoa Teste Um | "Não é possível inativar: há um atestado em andamento… Conclua o trâmite antes…" com o código. **Apague a linha de teste da aba Casos** depois |
 | 17 | `/{código do RH}` da **outra** empresa (ou `/admin` → Cadastro → a outra empresa) → incluir alguém com o CPF da Pessoa Teste Um | Embaixo do CPF: **"Não foi possível cadastrar este CPF. Fale com a MediQuo."**, sem dizer o motivo. Na aba **Avisos**: `ADMIN · CPF em outra empresa` |
-| 18 | `/admin` → aba **Colaboradores** → trocar a **Empresa** | A lista muda; a aba **Cadastro** passa a gravar na empresa escolhida |
+| 17 | `/admin` → aba **Colaboradores** → trocar a **Empresa** | A lista muda; a aba **Cadastro** passa a gravar na empresa escolhida |
 | 19 | Planilha de logs do ano, aba **Eventos** | Linhas `Importação` (com as contagens), `Cadastro manual`, `Inativação`, `Reativação`, `CPF em outra empresa`. Nenhuma com data de nascimento |
 | 20 | Menu **Verificar sistema** | ⚠️ **Avisos abertos: N** (os do cadastro). Para limpar o teste, mude a Situação deles para `RESOLVIDO` na aba Avisos (a tela de avisos chega com o painel) |
 
 **Uma planilha com 1.000 pessoas** grava em poucos segundos (os novos entram numa única escrita). Se a tela disser que o servidor demorou, envie a mesma planilha de novo: o reenvio não duplica ninguém.
+
+## Incremento 3 · Envio do atestado e agendamento
+
+Use o **modo teste** (`teste.ativo = sim`) com o seu celular em `teste.telefones`: casos e agendamentos ficam na planilha **[TESTE] Absenteísmo · Estado**, os arquivos em **[TESTE] Absenteísmo**, e o AgendaZap só aceita consulta para os telefones de teste. As consultas de teste **ocupam a agenda real da médica**: cancele todas no fim (passo 3.4). Use um colaborador de teste com o **seu** CPF e o **seu** celular (Incremento 2). Nunca um atestado de colaborador de cliente.
+
+### 3.1 Atualizar
+
+| # | O que fazer | Esperado |
+|---|---|---|
+| 1 | Criar os **6 arquivos novos** (`30_Casos`, `31_Envio`, `40_Drive`, `53_Agenda`, `54_Reconciliacao`, `92_Suporte`) e substituir o conteúdo dos **16 alterados** (lista no `CONFIGURACAO.md`, passo 2) | São 38 `.gs` |
+| 2 | Aba **Empresas**: colunas **Serviço da consulta** e **Atendente da consulta** de cada empresa (os números do AgendaZap) | — |
+| 3 | Menu **Absenteísmo → Atualizar sistema** | Testes **✅ 153/153** e última linha **✅ Sistema atualizado (versão 0.4.0)**. A instalação incluiu `consulta.duracao_minutos = 30` na aba Parametros e o gatilho `gatilhoReconciliacao` |
+| 4 | **Implantar → Gerenciar implantações → ✏️ → Nova versão** | — |
+| 5 | Esperar 10 min e menu **Verificar sistema** | Nenhum ❌; **✅ Versão 0.4.0**; **✅ Reconciliação com o AgendaZap: última há N min**; **✅ Médica da orientação da consulta**; **✅ Cancelamentos pendentes no AgendaZap: 0** |
+| 6 | Abrir `https://{endereço da Vercel}/teste/` | **✅ 56/56** e "Frontend 0.4.0" |
+
+### 3.2 Roteiro no navegador (de preferência no celular)
+
+Tenha à mão o `atestado_tele.pdf` (do projeto) e um PDF qualquer que não seja atestado.
+
+| # | O que fazer | Esperado (aceite) |
+|---|---|---|
+| 1 | `/{código do colaborador}` → entrar | "Olá, {nome}" e **Enviar atestado** com o texto de privacidade, o aviso de CID e a escolha **PDF** ou **Link**. Nenhuma pergunta de tipo ou plataforma |
+| 2 | Escolher um arquivo `.jpg` (ou um PDF acima de 5 MB) | Erro na tela, sem chamar o servidor |
+| 3 | Enviar o `atestado_tele.pdf` | "**Atestado recebido.** O envio só termina quando você escolher o horário da consulta." e a agenda com os dias livres (até 7 dias à frente). O envio some da tela |
+| 4 | **Fechar a aba** sem agendar. Abrir o endereço de novo | Continua logado e a **agenda aparece primeiro**, com o mesmo aviso. No histórico, o envio de hoje com a etiqueta **Falta agendar** |
+| 5 | Planilha **[TESTE] Absenteísmo · Estado**, aba **Casos** | Uma linha `PENDENTE_AGENDAMENTO`, origem `PDF`, com o ID do arquivo. Na pasta **[TESTE] Absenteísmo / {empresa} / {ano} / Atestados**, o PDF com o ID do caso como nome |
+| 6 | Procurar o envio na tela | Não aparece enquanto falta agendar: só a agenda (o servidor também recusa outro envio; o reenvio do mesmo PDF está no `testarTudo()`) |
+| 7 | Escolher um dia e um horário → **Agendar** com **dois cliques rápidos** | "Consulta marcada. O envio do atestado está concluído." Chega **um** WhatsApp do AgendaZap. Aba **Agendamentos**: **uma** linha `ATIVO` com o ID e o hash do AgendaZap; o caso foi a `AGENDADO` |
+| 8 | Tela | **Sua consulta**, com dia, hora, orientação com o nome da médica e os botões **Remarcar** e **Cancelar**. O envio continua disponível embaixo |
+| 9 | **Remarcar** → outro horário → **Agendar** | "Consulta remarcada." e a nova data. No AgendaZap: o novo ativo e o antigo cancelado como **reagendado**. Na aba Agendamentos: o antigo `REAGENDADO`, o novo `ATIVO` |
+| 10 | **Cancelar** → **Confirmar cancelamento** | "Consulta cancelada. Escolha um novo horário para concluir o envio do atestado." e **a agenda volta**. No AgendaZap: cancelado pelo cliente |
+| 11 | Agendar de novo. Depois **cancelar a consulta direto no painel do AgendaZap**, esperar até 10 min e recarregar a página | A agenda voltou: o caso está de novo em "falta agendar" (reconciliação) |
+| 12 | Agendar de novo. No painel do AgendaZap, **remarcar** essa consulta para outro horário (do mesmo serviço e telefone). Esperar até 10 min e recarregar | A tela mostra o **novo horário** (a reconciliação adotou a remarcação) |
+| 13 | Com a consulta marcada, enviar **outro atestado** (um PDF diferente) | "Atestado recebido. Este atestado será visto na sua consulta de {dd/mm}, às {hh:mm}.", sem pedir novo horário. Aba **Casos**: o segundo caso `AGENDADO`, ligado ao mesmo agendamento |
+| 14 | Aba **Agendamentos**: mude a **Data e hora** da consulta ativa para daqui a 5 min (formato `aaaa-mm-dd hh:mm`) e menu **Recarregar configuração**. Recarregue a página | "**Sua consulta é agora.**" em destaque, sem os botões de remarcar e cancelar, pelo relógio do servidor (mude a hora do celular: nada muda). Depois do fim (30 min), a consulta sai da tela. Faça o teste logo: na próxima reconciliação (até 10 min) o sistema volta sozinho ao horário do AgendaZap, que é o certo |
+| 15 | Envio **por link**: colar um link qualquer de outro site (ex.: `https://exemplo.com/abc`) | "Este link não é de uma plataforma reconhecida. Envie o PDF do atestado." com o código. Nenhum caso novo |
+| 16 | Colar um link da Mevo de um atestado seu (se tiver) | Atestado recebido e agenda, como no PDF. Na pasta, a cópia que a Mevo devolveu (PDF ou página). Se a Mevo não devolver o documento: "Não conseguimos abrir este link. Envie o PDF do atestado." e nenhum caso |
+| 17 | `/admin` → **Sistema → Provocar uma falha** e depois, no editor: arquivo **`92_Suporte`**, `codigo: 'XXXXXXXX'` (os 8 caracteres) → **`rastrearCaso`** | O Registro de execução mostra a falha e as chamadas com aquele ID |
+| 18 | No `92_Suporte`, `cpf: '{o seu CPF}'`, `codigo: ''` → **`rastrearCaso`** | **Linha do tempo do caso**: os casos (situação, origem, datas), o histórico de cada transição, os agendamentos, as sessões, os eventos (envio, agendar, remarcar, cancelar, reconciliação), as chamadas ao AgendaZap com tempo e tentativas. **Sem CID, sem link, sem hash e sem conteúdo do atestado.** Apague o CPF do arquivo depois |
+| 19 | Planilha de logs do ano: abas **Eventos**, **Integrações** e **Execuções** | `Envio de atestado`, `Agendamento`, `Remarcação`, `Cancelamento` e, quando houver, `Reconciliação: …`; chamadas `POST /agendamentos` e `PATCH /editar_agendamento` com status e tempo; o resumo de cada reconciliação. Nenhuma linha com link, `hash` ou nascimento |
+| 20 | Ferramentas do desenvolvedor do navegador (aba Rede) numa chamada `colab.estado` | A resposta traz situação, consulta e histórico. **Nunca** ID de arquivo, CID, dias, dados lidos ou parecer |
+
+### 3.3 Conflito de cadastro
+
+Só se tiver um segundo celular de teste em `teste.telefones`: cadastre um colaborador de teste com o **mesmo CPF** de um agendamento antigo do AgendaZap e **outro telefone**, e tente agendar. Se o AgendaZap recusar: "Não foi possível agendar agora…", o caso fica em "falta agendar" e a aba **Avisos** ganha `RH · Conflito de cadastro` e `ADMIN · Conflito de cadastro`. (Depende do comportamento real registrado no 0.3 do diagnóstico.)
+
+### 3.4 Limpar
+
+1. Na tela do colaborador, **Cancelar** a consulta que ficou marcada.
+2. Confira no painel do AgendaZap: nenhum agendamento de teste ativo.
+3. Avisos de teste: mude a Situação para `RESOLVIDO` na aba Avisos. Casos de teste ficam na planilha de teste (nada é apagado).
+4. `teste.ativo = nao` e **Recarregar configuração**, quando terminar.
 
 ## Se algo não sair como esperado
 

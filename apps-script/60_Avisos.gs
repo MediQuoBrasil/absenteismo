@@ -7,7 +7,8 @@
  * Detalhe sem dado de saúde.
  *
  * Incremento 2: só a gravação, usada pelo cadastro (reativação, CPF em outra empresa, telefone
- * alterado com consulta marcada). A lista no topo do RH e do admin e "Marcar como resolvido"
+ * alterado com consulta marcada). Incremento 3: conflito de cadastro no AgendaZap (RH e admin),
+ * agendamento feito por fora e remarcação ambígua (admin), vindos da agenda e da reconciliação. A lista no topo do RH e do admin e "Marcar como resolvido"
  * (`gestao.avisoResolver`) chegam com o painel (Incremento 7); até lá, os avisos ficam na aba e a
  * contagem de abertos aparece no "Verificar sistema".
  */
@@ -30,6 +31,9 @@ const TIPOS_AVISO = Object.freeze({
   REATIVACAO: 'Reativação',
   CPF_OUTRA_EMPRESA: 'CPF em outra empresa',
   TELEFONE_COM_CONSULTA: 'Telefone alterado com consulta marcada',
+  CONFLITO_CADASTRO: 'Conflito de cadastro',
+  AGENDAMENTO_FORA: 'Agendamento feito por fora',
+  REMARCACAO_AMBIGUA: 'Remarcação ambígua',
 });
 
 /**

@@ -53,6 +53,7 @@ const parametrosPadrao = () => ([
   [CHAVES_CONFIG.lembreteFim, '12:00', 'Lembretes: depois deste horário nada é enviado'],
   [CHAVES_CONFIG.lembretePorMinuto, '2', 'Lembretes por minuto (1 ou 2; 30 s entre envios)'],
   [CHAVES_CONFIG.consultaDestaqueAntes, '10', 'Minutos antes da consulta em que aparece o aviso "Sua consulta é agora"'],
+  [CHAVES_CONFIG.consultaDuracao, '30', 'Duração da consulta, em minutos (o aviso "Sua consulta é agora" vai até o fim dela)'],
 ]);
 
 /**
@@ -162,6 +163,7 @@ const prepararEstado = (ss) => {
   ss.getSheetByName(ABAS_ESTADO.COLABORADORES).getRange('E:F').setNumberFormat('@');
   ss.getSheetByName(ABAS_ESTADO.BLOQUEIOS).getRange('A:A').setNumberFormat('@');
   ss.getSheetByName(ABAS_ESTADO.SESSOES).getRange('A:B').setNumberFormat('@');
+  ss.getSheetByName(ABAS_ESTADO.AGENDAMENTOS).getRange('G:I').setNumberFormat('@');
   removerAbaPadraoVazia(ss, Object.keys(CABECALHOS_ESTADO));
   return resumo;
 };
@@ -326,7 +328,7 @@ const garantirPlanilhasDeLogs = (instante) => {
 const chavesDeCacheDoSistema = (empresas, servicos, dias) => [
   CACHE_CONFIG.CHAVE,
   'med',
-  ...empresas.flatMap((e) => [`tema:${e}`, `cad:${e}`, `lista:ver:${e}`, ...dias.map((d) => `hor:${e}:${d}`)]),
+  ...empresas.flatMap((e) => [`tema:${e}`, `cad:${e}`, `lista:ver:${e}`, `dat:${e}`, ...dias.map((d) => `hor:${e}:${d}`)]),
   ...servicos.map((s) => `${AGENDAZAP.PREFIXO_FORM}${s}`),
 ];
 
@@ -346,6 +348,19 @@ const limparCachesDoSistema = () => {
   const agora = Date.now();
   const dias = Array.from({ length: 31 }, (_, i) => dataLocalIso(agora + (i * 24 * 60 * 60 * 1000)));
   const chaves = [...new Set(chavesDeCacheDoSistema(ids, [...new Set(servicos)], dias))];
+  for (let i = 0; i < chaves.length; i += 500) cacheRemover(chaves.slice(i, i + 500));
+  return chaves.length;
+};
+
+/**
+ * Tira do cache o estado de todos os colaboradores (`col:`), para valer na hora uma mudança feita à
+ * mão nas abas Casos ou Agendamentos. Usado por "Recarregar configuração" e pela instalação.
+ * @param {ConfigSistema} config
+ * @returns {number} Chaves removidas.
+ */
+const esquecerEstadosDeColaboradorNoCache = (config) => {
+  const chaves = lerComEscopo(config, ABAS_ESTADO.COLABORADORES, { empresa: ESCOPO_TODAS })
+    .map((l) => chaveEstadoColaborador(String(l.valores[0])));
   for (let i = 0; i < chaves.length; i += 500) cacheRemover(chaves.slice(i, i + 500));
   return chaves.length;
 };
@@ -414,6 +429,7 @@ function instalarSistema() {
 
   try {
     const config = obterConfig();
+    esquecerEstadosDeColaboradorNoCache(config);
     resumo.push(`✅ Configuração válida${config.teste.ativo ? ' · ⚠️ modo teste ligado' : ''}`);
     config.avisos.forEach((aviso) => resumo.push(`⚠️ ${aviso}`));
     registrarEvento(config, {

@@ -59,6 +59,7 @@ const VERSAO_TEMA_MEDIQUO = 'mediquo';
  * @property {string} nome
  * @property {'empresa'|'mediquo'} aparencia
  * @property {string} tema       ID da aba Temas ('' se nenhum).
+ * @property {{servico: number, atendente: number}} consulta  IDs do AgendaZap (0 = não configurado).
  * @property {boolean} ativa
  * @property {number} linha      Linha na aba Empresas (1-based).
  */
@@ -163,11 +164,36 @@ const lerEmpresasConfig = (linhas, temas) => linhas.reduce((acc, linha, i) => {
     nome: normalizarEspacos(linha[1]) || id,
     aparencia,
     tema,
+    consulta: { servico: idAgendaZap(linha[6]), atendente: idAgendaZap(linha[7]) },
     ativa: normalizarEspacos(linha[8]).toLowerCase() === 'sim',
     linha: i + 2,
   };
   return acc;
 }, { empresas: {}, avisos: [] });
+
+/**
+ * ID numérico do AgendaZap de uma célula (serviço ou atendente). Fora do formato vale 0 (não configurado).
+ * @param {unknown} celula
+ * @returns {number}
+ */
+const idAgendaZap = (celula) => {
+  const texto = normalizarEspacos(celula);
+  return /^\d{1,9}$/.test(texto) ? Number(texto) : 0;
+};
+
+/**
+ * Empresas ativas com endereço de colaborador e sem serviço ou atendente da consulta (pura): o
+ * colaborador envia o atestado, mas não consegue agendar até corrigir (aviso na verificação).
+ * @param {Record<string, EmpresaConfig>} empresas
+ * @param {Record<string, EnderecoEmpresa>} enderecos
+ * @returns {string[]}
+ */
+const avisosDaAgenda = (empresas, enderecos) => {
+  const comColaborador = new Set(Object.values(enderecos).filter((e) => e.frente === 'colaborador').map((e) => e.empresa));
+  return Object.values(empresas)
+    .filter((e) => e.ativa && comColaborador.has(e.id) && (e.consulta.servico === 0 || e.consulta.atendente === 0))
+    .map((e) => `${ABAS_CONFIG.EMPRESAS} linha ${e.linha}: sem serviço ou atendente da consulta (número do AgendaZap): o agendamento fica indisponível`);
+};
 
 /**
  * @typedef {Object} UnidadeConfig

@@ -1,7 +1,8 @@
 /**
  * @file Reconhecimento de links de plataformas de atestado digital (D23, D25, D26; prompt 8.0 e 8.2).
  *
- * Funções puras: recebem o texto colado inteiro e as plataformas da configuração. O servidor nunca
+ * Funções puras: recebem o texto colado inteiro e as plataformas da configuração (aba Plataformas,
+ * lida desde o Incremento 3 por `lerPlataformasConfig`). O servidor nunca
  * usa o texto colado como URL: extrai o código (e, na Mevo, o `hash`) e monta o endereço oficial.
  * Link de domínio fora da aba Plataformas não é buscado. Só HTTPS, sem usuário, senha ou porta.
  *
@@ -175,4 +176,49 @@ const analisarHashMevo = (hash, codigo, agora) => {
   if (payload.prescriptionToken !== codigo) return { valido: false, motivo: 'CODIGO_DIFERENTE', expiraEm };
   if (expiraEm === null || expiraEm <= agora) return { valido: false, motivo: 'VENCIDO', expiraEm };
   return { valido: true, motivo: '', expiraEm };
+};
+
+/**
+ * Plataformas da aba (Incremento 3): ID · Nome · Domínios aceitos (`;`) · Padrão do link · Parâmetros
+ * aceitos (`;`) · Endereço de validação · Forma de validação · Ativa. Linha inválida fica de fora, com
+ * aviso: link daquela plataforma é tratado como não reconhecido (pede o PDF). Sem a aba lida
+ * (`undefined`, só nos testes), valem as plataformas padrão.
+ * @param {Array<Array<string>>|undefined} linhas
+ * @returns {{plataformas: Plataforma[], avisos: string[]}}
+ */
+const lerPlataformasConfig = (linhas) => {
+  if (linhas === undefined) return { plataformas: PLATAFORMAS_PADRAO.map((p) => ({ ...p })), avisos: [] };
+  const lista = (celula) => normalizarEspacos(celula).split(/[;,]/).map((t) => t.trim()).filter(Boolean);
+  return linhas.reduce((acc, linha, i) => {
+    const id = normalizarEspacos(linha[0]).toLowerCase();
+    if (id === '') return acc;
+    const rotulo = `${ABAS_CONFIG.PLATAFORMAS} linha ${i + 2}`;
+    const dominios = lista(linha[2]).map((d) => d.toLowerCase());
+    const padrao = normalizarEspacos(linha[3]);
+    const validacao = normalizarEspacos(linha[5]);
+    const ativa = normalizarEspacos(linha[7]).toLowerCase();
+    const problema = [
+      [!/^[a-z0-9-]{2,30}$/.test(id), 'ID inválido'],
+      [dominios.length === 0 || dominios.some((d) => !/^[a-z0-9.-]+\.[a-z]{2,}$/.test(d)), 'domínio inválido'],
+      [!/^\/[A-Za-z0-9/_-]*\{codigo\}[A-Za-z0-9/_-]*$/.test(padrao), 'padrão do link sem {codigo}'],
+      [validacao !== '' && !/^https:\/\/[a-z0-9.-]+\/\S*\{token\}\S*$/.test(validacao), 'endereço de validação inválido'],
+      [ativa !== 'sim' && ativa !== 'nao', 'ativa deve ser sim ou nao'],
+      [acc.plataformas.some((p) => p.id === id), 'ID repetido'],
+    ].find(([falhou]) => falhou);
+    if (problema) {
+      acc.avisos.push(`${rotulo}: ${problema[1]} (plataforma ignorada)`);
+      return acc;
+    }
+    acc.plataformas.push({
+      id,
+      nome: normalizarEspacos(linha[1]) || id,
+      dominios,
+      padrao,
+      parametros: lista(linha[4]),
+      validacao,
+      forma: normalizarEspacos(linha[6]),
+      ativa: ativa === 'sim',
+    });
+    return acc;
+  }, { plataformas: [], avisos: [] });
 };

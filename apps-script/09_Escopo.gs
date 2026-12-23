@@ -133,6 +133,29 @@ const buscarPorChaveComEscopo = (config, nomeAba, escopo, chave) => {
 };
 
 /**
+ * Linhas cuja coluna `coluna` (0-based) é exatamente `valor`, achadas com `TextFinder` (sem ler a aba
+ * toda), conferindo o escopo. Para as poucas linhas de uma pessoa (casos e agendamentos dela) numa aba
+ * que cresce. Só leituras: dentro do lock, a leitura é a do momento da gravação.
+ * @param {ConfigSistema} config
+ * @param {string} nomeAba
+ * @param {unknown} escopo
+ * @param {number} coluna 0-based.
+ * @param {string} valor  Não vazio.
+ * @returns {LinhaTabela[]} Em ordem de linha.
+ */
+const buscarLinhasPorColunaComEscopo = (config, nomeAba, escopo, coluna, valor) => {
+  exigirEscopo(escopo);
+  const aba = abaEstado(config, nomeAba);
+  const ultima = aba.getLastRow();
+  if (ultima < 2 || valor === '') return [];
+  const largura = CABECALHOS_ESTADO[nomeAba].length;
+  const achados = aba.getRange(2, coluna + 1, ultima - 1, 1).createTextFinder(valor).matchEntireCell(true).findAll();
+  const linhas = [...new Set(achados.map((r) => r.getRow()))].sort((a, b) => a - b)
+    .map((linha) => ({ linha, valores: aba.getRange(linha, 1, 1, largura).getValues()[0] }));
+  return filtrarPorEscopo(linhas, nomeAba, escopo);
+};
+
+/**
  * Inclui uma linha com `appendRow` (atômico entre execuções concorrentes: dispensa o lock),
  * conferindo o escopo. Para inclusões isoladas no caminho rápido (sessão nova).
  * @param {ConfigSistema} config

@@ -4,6 +4,7 @@
  * Origem: nf-mediquo/apps-script/05_Texto.gs. Mudou: celular com WhatsApp (D14), máscara de
  * telefone para relatórios e formatação de instantes no fuso de São Paulo. Incremento 1: CPF de
  * célula (zero à esquerda perdido), data de nascimento em `aaaa-mm-dd`, CPF mascarado e primeiro nome.
+ * Incremento 3: data e hora local `aaaa-mm-dd hh:mm` (formato do AgendaZap) ↔ instante, e soma de dias.
  */
 
 /**
@@ -204,4 +205,40 @@ const partesLocais = (instante) => {
 const dataLocalIso = (instante) => {
   const p = partesLocais(instante);
   return `${p.ano}-${doisDigitos(p.mes)}-${doisDigitos(p.dia)}`;
+};
+
+/** Data e hora local, no formato do AgendaZap (`aaaa-mm-dd hh:mm`). */
+const PADRAO_DATA_HORA = /^(\d{4})-(\d{2})-(\d{2}) ([01]\d|2[0-3]):([0-5]\d)$/;
+
+/**
+ * `aaaa-mm-dd hh:mm` local (São Paulo) de um instante.
+ * @param {number} instante ms.
+ * @returns {string}
+ */
+const dataHoraLocal = (instante) => {
+  const p = partesLocais(instante);
+  return `${p.ano}-${doisDigitos(p.mes)}-${doisDigitos(p.dia)} ${doisDigitos(p.hora)}:${doisDigitos(p.minuto)}`;
+};
+
+/**
+ * Instante de uma data e hora local (São Paulo) `aaaa-mm-dd hh:mm`.
+ * @param {string} texto
+ * @returns {number|null} `null` fora do formato ou data inexistente.
+ */
+const instanteDaDataHora = (texto) => {
+  const achado = PADRAO_DATA_HORA.exec(String(texto));
+  if (!achado || !dataIsoValida(String(texto).slice(0, 10))) return null;
+  return Utilities.parseDate(String(texto), FUSO, 'yyyy-MM-dd HH:mm').getTime();
+};
+
+/**
+ * Soma dias a uma data `aaaa-mm-dd` (pura, calendário, sem fuso).
+ * @param {string} iso
+ * @param {number} dias
+ * @returns {string}
+ */
+const somarDiasIso = (iso, dias) => {
+  const [ano, mes, dia] = iso.split('-').map(Number);
+  const d = new Date(Date.UTC(ano, mes - 1, dia + dias));
+  return `${d.getUTCFullYear()}-${doisDigitos(d.getUTCMonth() + 1)}-${doisDigitos(d.getUTCDate())}`;
 };

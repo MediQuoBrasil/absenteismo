@@ -20,6 +20,7 @@
   <symbol id="i-cadeado" viewBox="0 0 24 24"><path d="M6 11h12v10H6zM8 11V8a4 4 0 0 1 8 0v3"/></symbol>
   <symbol id="i-envio" viewBox="0 0 24 24"><path d="M12 16V4m0 0L7 9m5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></symbol>
   <symbol id="i-baixar" viewBox="0 0 24 24"><path d="M12 4v12m0 0-5-5m5 5 5-5M4 20h16"/></symbol>
+  <symbol id="i-agenda" viewBox="0 0 24 24"><path d="M4 6h16v14H4zM4 10h16M8 3v4m8-4v4"/></symbol>
 </svg>
 <div class="faixa-teste" id="faixaTeste" hidden>Modo teste</div>
 
@@ -65,13 +66,63 @@
   </form>
 </main>
 
-<!-- /{código do colaborador}: celular primeiro, uma ação por tela -->
+<!-- /{código do colaborador}: celular primeiro, uma ação por tela (prompt 5). Cada bloco aparece só na situação dele -->
 <div id="telaColaborador" hidden>
   <header class="topo"><div class="topo-marca"><img data-logo src="/assets/img/logo-mediquo.png" alt="MediQuo" width="124" height="26"></div><div class="topo-info"><span id="colabSaudacao"></span><button class="botao botao-texto" id="colabSair" type="button">Sair</button></div></header>
   <main class="pagina">
-    <section class="cartao">
+    <!-- 5.4: na janela da consulta, pelo relógio do servidor -->
+    <section class="destaque" id="colabDestaque" aria-live="polite" hidden><h2 id="colabDestaqueTitulo">Sua consulta é agora</h2><p id="colabDestaqueTexto"></p></section>
+    <div id="colabStatus" aria-live="polite"></div>
+
+    <!-- 5.2: só com atestado esperando agendamento; é o primeiro bloco e não pode ser dispensado -->
+    <section class="cartao" id="colabAgenda" hidden>
+      <div class="nota nota-aviso" id="agendaAviso"><svg class="ic" aria-hidden="true"><use href="#i-relogio"/></svg><span><strong>Atestado recebido.</strong> O envio só termina quando você escolher o horário da consulta.</span></div>
+      <div class="nota nota-erro" id="agendaConflito" role="alert" hidden><svg class="ic" aria-hidden="true"><use href="#i-alerta"/></svg><span>O último agendamento não foi possível com os dados do seu cadastro. O RH da sua empresa foi avisado e vai corrigir.</span></div>
+      <h2 id="agendaTitulo">Escolha o horário</h2>
+      <p class="apoio" id="agendaCarregando" role="status" hidden>Carregando os horários livres…</p>
+      <fieldset class="opcoes" id="agendaDias" hidden><legend class="sr">Dia</legend></fieldset>
+      <fieldset class="opcoes" id="agendaHoras" hidden><legend class="sr">Horário</legend></fieldset>
+      <div id="agendaStatus" aria-live="polite"></div>
+      <button class="botao botao-total" id="btnAgendar" type="button" disabled>Agendar: escolha o dia e o horário</button>
+      <button class="botao botao-texto" id="btnVoltarAgenda" type="button" hidden>Manter o horário atual</button>
+      <p class="subtitulo">Horários de 1 hora a 7 dias à frente. Se o horário acabar de ser ocupado, mostramos os que restam.</p>
+    </section>
+
+    <!-- 5.3 e 5.4: consulta marcada, com orientação -->
+    <section class="cartao" id="colabConsulta" hidden>
+      <h2>Meus agendamentos</h2>
+      <div class="linha"><span><strong id="consultaQuando"></strong><br><span class="apoio">Consulta de acompanhamento</span></span><span class="acoes" id="consultaAcoes"><button class="botao botao-2" id="btnRemarcar" type="button">Remarcar</button><button class="botao botao-texto" id="btnCancelar" type="button">Cancelar</button></span></div>
+      <div class="nota"><svg class="ic" aria-hidden="true"><use href="#i-agenda"/></svg><span id="consultaOrientacao"></span></div>
+      <div id="consultaStatus" aria-live="polite"></div>
+    </section>
+
+    <!-- 5.1: PDF ou link, sem perguntar tipo nem plataforma (D23); o aviso sobre o CID fica sempre junto -->
+    <section class="cartao" id="colabEnvio" hidden>
       <h2>Enviar atestado</h2>
-      <div class="nota"><svg class="ic" aria-hidden="true"><use href="#i-relogio"/></svg><span>O envio do atestado e o agendamento da consulta de acompanhamento chegam na próxima etapa.</span></div>
+      <div class="nota" id="envioPrivacidade" hidden><svg class="ic" aria-hidden="true"><use href="#i-cadeado"/></svg><span id="envioPrivacidadeTexto"></span></div>
+      <fieldset class="segmentado" id="envioForma"><legend class="sr">Como enviar</legend>
+        <label class="opcao"><input type="radio" name="formaEnvio" value="pdf" checked><span>Arquivo PDF</span></label>
+        <label class="opcao"><input type="radio" name="formaEnvio" value="link"><span>Link do atestado digital</span></label>
+      </fieldset>
+      <label class="envio" id="envioPdf"><input class="sr" id="arquivoAtestado" type="file" accept="application/pdf,.pdf"><svg class="ic" aria-hidden="true"><use href="#i-envio"/></svg><strong>Escolher o PDF do atestado</strong><span class="apoio">Só PDF, até 5 MB</span></label>
+      <form class="pilha" id="envioLink" novalidate hidden>
+        <div class="campo"><label for="linkAtestado">Link do atestado</label><input id="linkAtestado" inputmode="url" autocomplete="off" maxlength="2000" placeholder="https://…" aria-describedby="linkAjuda"><small id="linkAjuda">Cole o link inteiro, do jeito que você recebeu (WhatsApp, e-mail ou SMS). Para atestados de telemedicina recebidos por link (Memed, Mevo).</small></div>
+        <button class="botao botao-total" id="btnEnviarLink" type="submit">Enviar o link</button>
+      </form>
+      <details class="ajuda"><summary>Só tem uma foto? Veja como fazer o PDF</summary>
+        <ol>
+          <li><strong>Android:</strong> abra o Google Drive, toque em + e depois em Digitalizar.</li>
+          <li><strong>iPhone:</strong> abra o app Arquivos, toque em ••• e depois em Digitalizar documentos.</li>
+        </ol>
+      </details>
+      <p class="apoio" id="envioAvisoCid"></p>
+      <div id="envioStatus" aria-live="polite"></div>
+    </section>
+
+    <!-- 5.5: sem download, sem abrir, sem detalhes -->
+    <section class="cartao" id="colabHistorico" hidden>
+      <h2>Histórico</h2>
+      <ul class="historico" id="listaHistorico"></ul>
     </section>
   </main>
   <footer class="rodape">Um serviço MediQuo</footer>

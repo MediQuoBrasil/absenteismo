@@ -2,8 +2,9 @@
  * @file Erros de domínio (Apps Script).
  *
  * Origem: nf-mediquo/apps-script/04_Erros.gs. Mudou: classe `ErroApp` e só os códigos deste
- * produto (Incremento 0, mais login, bloqueio e registro inexistente a partir do Incremento 1, e
- * dados do cadastro e inativação recusada a partir do Incremento 2).
+ * produto (Incremento 0, mais login, bloqueio e registro inexistente a partir do Incremento 1,
+ * dados do cadastro e inativação recusada a partir do Incremento 2, e envio do atestado, agenda e
+ * transição de caso a partir do Incremento 3).
  *
  * As classes ficam todas neste arquivo porque `extends` exige a classe-base já avaliada no
  * carregamento, e o Apps Script avalia os arquivos em ordem.
@@ -29,6 +30,16 @@ const CODIGOS_ERRO = Object.freeze({
   ESCOPO_INVALIDO: 'ESCOPO_INVALIDO',
   DADOS_INVALIDOS: 'DADOS_INVALIDOS',
   INATIVACAO_RECUSADA: 'INATIVACAO_RECUSADA',
+  ARQUIVO_INVALIDO: 'ARQUIVO_INVALIDO',
+  LINK_NAO_RECONHECIDO: 'LINK_NAO_RECONHECIDO',
+  LINK_NAO_ABRE: 'LINK_NAO_ABRE',
+  ENVIO_PENDENTE: 'ENVIO_PENDENTE',
+  SEM_PENDENCIA: 'SEM_PENDENCIA',
+  SEM_CONSULTA: 'SEM_CONSULTA',
+  HORARIO_INDISPONIVEL: 'HORARIO_INDISPONIVEL',
+  AGENDA_INDISPONIVEL: 'AGENDA_INDISPONIVEL',
+  CONFLITO_CADASTRO: 'CONFLITO_CADASTRO',
+  TRANSICAO_INVALIDA: 'TRANSICAO_INVALIDA',
   ERRO_INTERNO: 'ERRO_INTERNO',
 });
 
@@ -47,6 +58,16 @@ const MENSAGENS_USUARIO = Object.freeze({
   [CODIGOS_ERRO.ESCOPO_INVALIDO]: 'Falha inesperada. Tente novamente.',
   [CODIGOS_ERRO.DADOS_INVALIDOS]: 'Confira os campos destacados.',
   [CODIGOS_ERRO.INATIVACAO_RECUSADA]: 'Não é possível inativar: há um atestado em andamento (falta agendar ou consulta marcada). Conclua o trâmite antes; se for indispensável, peça à MediQuo para encerrar o caso.',
+  [CODIGOS_ERRO.ARQUIVO_INVALIDO]: 'Envie o PDF do atestado (só PDF, até 5 MB) ou cole o link que você recebeu.',
+  [CODIGOS_ERRO.LINK_NAO_RECONHECIDO]: 'Este link não é de uma plataforma reconhecida. Envie o PDF do atestado.',
+  [CODIGOS_ERRO.LINK_NAO_ABRE]: 'Não conseguimos abrir este link. Envie o PDF do atestado.',
+  [CODIGOS_ERRO.ENVIO_PENDENTE]: 'Antes de enviar outro atestado, escolha o horário da consulta do atestado que você já enviou.',
+  [CODIGOS_ERRO.SEM_PENDENCIA]: 'Não há atestado esperando agendamento.',
+  [CODIGOS_ERRO.SEM_CONSULTA]: 'Não há consulta marcada para alterar.',
+  [CODIGOS_ERRO.HORARIO_INDISPONIVEL]: 'Este horário não está mais livre. Escolha outro.',
+  [CODIGOS_ERRO.AGENDA_INDISPONIVEL]: 'A agenda está indisponível no momento. Seu atestado está guardado: tente de novo em alguns minutos.',
+  [CODIGOS_ERRO.CONFLITO_CADASTRO]: 'Não foi possível agendar com os dados do seu cadastro. O RH da sua empresa foi avisado e vai corrigir.',
+  [CODIGOS_ERRO.TRANSICAO_INVALIDA]: 'Esta ação não está disponível agora. Atualize a página.',
   [CODIGOS_ERRO.ERRO_INTERNO]: 'Falha inesperada. Tente novamente.',
 });
 

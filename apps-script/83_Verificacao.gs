@@ -2,7 +2,8 @@
  * @file Verificação do sistema, só leitura (prompt 13.1).
  *
  * Um item por linha, com ✅, ⚠️ ou ❌: configuração (com acessos e, desde o Incremento 2, unidades
- * por empresa), Script Properties, gatilhos, planilhas e
+ * por empresa; desde o Incremento 3, serviço da consulta por empresa, médica da orientação e a última
+ * reconciliação), Script Properties, gatilhos, planilhas e
  * pastas, AgendaZap (só GET), fila, cancelamentos pendentes, avisos, pausas, modo teste, versão
  * publicada e funções de entrada (para achar um `.gs` que ficou de fora na colagem).
  */
@@ -13,7 +14,8 @@
  */
 const FUNCOES_DE_ENTRADA = Object.freeze([
   'doGet', 'doPost', 'onOpen', 'instalarSistema', 'atualizarSistema', 'verificarSistema', 'testarTudo',
-  'testarIntegracoes', 'diagnosticarIntegracoes', 'aoMudarConfiguracao', 'gatilhoDiario',
+  'testarIntegracoes', 'diagnosticarIntegracoes', 'aoMudarConfiguracao', 'gatilhoDiario', 'gatilhoReconciliacao',
+  'rastrearCaso',
   'menuAtualizarSistema', 'menuRecarregarConfiguracao', 'menuRodarTestes', 'menuVerificarSistema',
   'menuDiagnosticarIntegracoes', 'menuAlternarPausaLembretes', 'menuAlternarPausaReconciliacao',
   'menuDesbloquearCpf', 'menuEncerrarSessoes',
@@ -42,8 +44,13 @@ const SENTINELAS_DE_ARQUIVO = Object.freeze([
   ['14_Empresas', () => typeof temaDaEmpresa],
   ['20_Colaboradores', () => typeof buscarColaboradorParaLogin],
   ['21_Importacao', () => typeof classificarImportacao],
+  ['30_Casos', () => typeof aplicarEvento],
+  ['31_Envio', () => typeof acaoColabEnviarPdf],
   ['35_Plataformas', () => typeof reconhecerLink],
+  ['40_Drive', () => typeof salvarDocumentoDoCaso],
   ['51_AgendaZap', () => typeof chamarAgendaZap],
+  ['53_Agenda', () => typeof acaoColabAgendar],
+  ['54_Reconciliacao', () => typeof planejarReconciliacao],
   ['60_Avisos', () => typeof gravarAvisos],
   ['70_LogNegocio', () => typeof registrarEvento],
   ['71_LogTecnico', () => typeof logTecnico],
@@ -55,6 +62,7 @@ const SENTINELAS_DE_ARQUIVO = Object.freeze([
   ['84_Versao', () => typeof compararVersoes],
   ['90_Testes', () => typeof executarTestes],
   ['91_TestesIntegracao', () => typeof testarAgendaEscrita],
+  ['92_Suporte', () => typeof montarLinhaDoTempo],
   ['93_Diagnostico', () => typeof diagnosticarAgendaZap],
   ['94_Cid11', () => typeof chamarOms],
 ]);
@@ -122,6 +130,25 @@ const linhasDasUnidades = (config) => {
 };
 
 /**
+ * Agenda (pura): médica para a orientação da consulta e última reconciliação.
+ * @param {ConfigSistema} config
+ * @param {number|null} ultimaReconciliacao ms, ou `null` se nunca rodou.
+ * @param {number} agora
+ * @returns {Array<[string, string]>}
+ */
+const linhasDaAgenda = (config, ultimaReconciliacao, agora) => {
+  const linhas = [];
+  const medica = nomeDaMedica(config);
+  linhas.push(medica ? ['✅', 'Médica da orientação da consulta: primeiro acesso de médica ativo'] : ['⚠️', 'Nenhum acesso de médica ativo: a orientação da consulta sai sem o nome dela']);
+  if (config.pausas.reconciliacao) return linhas;
+  if (ultimaReconciliacao === null) linhas.push(['⚠️', 'Reconciliação com o AgendaZap ainda não rodou (gatilho de 10 min)']);
+  else if (agora - ultimaReconciliacao > RECONCILIACAO.ATRASO_AVISO_MS) {
+    linhas.push(['⚠️', `Reconciliação com o AgendaZap parada há ${Math.round((agora - ultimaReconciliacao) / 60000)} min`]);
+  } else linhas.push(['✅', `Reconciliação com o AgendaZap: última há ${Math.round((agora - ultimaReconciliacao) / 60000)} min`]);
+  return linhas;
+};
+
+/**
  * Executa a verificação e devolve as linhas.
  * @returns {ResultadoVerificacao}
  */
@@ -172,6 +199,8 @@ const verificarSistemaComResultado = () => {
     cfg.avisos.forEach((aviso) => item('⚠️', aviso));
     linhasDosAcessos(cfg).forEach(([simbolo, texto]) => item(simbolo, texto));
     linhasDasUnidades(cfg).forEach(([simbolo, texto]) => item(simbolo, texto));
+    const ultima = Number(props.getProperty(RECONCILIACAO.PROP_ULTIMA)) || null;
+    linhasDaAgenda(cfg, ultima, Date.now()).forEach(([simbolo, texto]) => item(simbolo, texto));
 
     tentar('Planilha de Estado', () => {
       const problemas = conferirAbasEstado(planilhaEstado(cfg));

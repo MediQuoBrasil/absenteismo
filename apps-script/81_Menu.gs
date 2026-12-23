@@ -95,6 +95,7 @@ function menuRecarregarConfiguracao() {
     const removidas = limparCachesDoSistema();
     const config = obterConfig();
     esquecerSessoesNoCache(config);
+    esquecerEstadosDeColaboradorNoCache(config);
     registrarUsoDoMenu('Recarregar configuração', 'válida');
     const avisos = config.avisos.length > 0 ? `\n\n⚠️ ${config.avisos.join('\n⚠️ ')}` : '';
     SpreadsheetApp.getUi().alert(`Configuração válida. ${removidas} chave(s) de cache limpas${config.teste.ativo ? ' · modo teste ligado' : ''}.${avisos}`);

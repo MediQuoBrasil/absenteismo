@@ -16,20 +16,23 @@ Passo a passo para quem não programa. Tudo se faz pelo navegador: editor do App
 3. Volte ao **Editor** (`< >`). Cole o conteúdo de `apps-script/appsscript.json` no arquivo `appsscript.json`.
 4. Crie um arquivo de script (**+ → Script**) para cada `.gs` da pasta `apps-script/`, **com o mesmo nome** (sem o `.gs`; o editor acrescenta) e **nesta ordem**, colando o conteúdo de cada um. Apague o `Código.gs` que vem vazio.
 
-| Arquivo | Incremento 0 | Incremento 1 | Incremento 2 |
-|---|---|---|---|
-| 00_Config, 01_Cache, 02_Lock, 03_Http, 04_Erros, 05_Texto, 06_Cripto, 07_ModoTeste, 08_Estado, 09_Escopo | novos | alterados: 00, 03, 04, 05, 09 | alterados: 00, 03, 04 |
-| 10_Acessos, 11_Auth, 12_Bloqueio, 13_Sessao, 14_Empresas | — | **novos** | alterados: 10, 11, 14 |
-| 20_Colaboradores | — | **novo** | alterado |
-| 21_Importacao | — | — | **novo** |
-| 35_Plataformas | novo | — | — |
-| 51_AgendaZap | novo | — | — |
-| 60_Avisos | — | — | **novo** |
-| 70_LogNegocio, 71_LogTecnico, 72_LogCliente | novos | alterado: 72 | — |
-| 80_Gatilhos, 81_Menu, 82_Instalacao, 83_Verificacao, 84_Versao | novos | alterados: todos | alterados: 83, 84 |
-| 90_Testes, 91_TestesIntegracao, 93_Diagnostico, 94_Cid11 | novos | alterado: 90 | alterado: 90 |
+| Arquivo | Incremento 0 | Incremento 1 | Incremento 2 | Incremento 3 |
+|---|---|---|---|---|
+| 00_Config, 01_Cache, 02_Lock, 03_Http, 04_Erros, 05_Texto, 06_Cripto, 07_ModoTeste, 08_Estado, 09_Escopo | novos | alterados: 00, 03, 04, 05, 09 | alterados: 00, 03, 04 | alterados: 00, 03, 04, 05, 09 |
+| 10_Acessos, 11_Auth, 12_Bloqueio, 13_Sessao, 14_Empresas | — | **novos** | alterados: 10, 11, 14 | alterados: 11, 14 |
+| 20_Colaboradores | — | **novo** | alterado | — |
+| 21_Importacao | — | — | **novo** | — |
+| 30_Casos, 31_Envio | — | — | — | **novos** |
+| 35_Plataformas | novo | — | — | alterado |
+| 40_Drive | — | — | — | **novo** |
+| 51_AgendaZap | novo | — | — | alterado |
+| 53_Agenda, 54_Reconciliacao | — | — | — | **novos** |
+| 60_Avisos | — | — | **novo** | alterado |
+| 70_LogNegocio, 71_LogTecnico, 72_LogCliente | novos | alterado: 72 | — | — |
+| 80_Gatilhos, 81_Menu, 82_Instalacao, 83_Verificacao, 84_Versao | novos | alterados: todos | alterados: 83, 84 | alterados: todos |
+| 90_Testes, 91_TestesIntegracao, 92_Suporte, 93_Diagnostico, 94_Cid11 | novos (menos 92) | alterado: 90 | alterado: 90 | **novo: 92**; alterado: 90 |
 
-São **32 arquivos `.gs`**. Num incremento, crie só os novos e substitua o conteúdo inteiro dos alterados. Se faltar algum, o `verificarSistema` aponta qual.
+São **38 arquivos `.gs`**. Num incremento, crie só os novos e substitua o conteúdo inteiro dos alterados. Se faltar algum, o `verificarSistema` aponta qual.
 
 ## 3. Propriedades do script (segredos)
 
@@ -47,7 +50,7 @@ São **32 arquivos `.gs`**. Num incremento, crie só os novos e substitua o cont
 2. O **Registro de execução** mostra o que foi criado:
    - na planilha de configuração, as abas **Parametros, Empresas, Temas, Unidades, Acessos, LinhaBase, Médicos MediQuo, Plataformas, Textos e Alertas**;
    - na mesma pasta, as pastas **Absenteísmo** e **[TESTE] Absenteísmo**, com as planilhas **Absenteísmo · Estado**, **[TESTE] Absenteísmo · Estado** e as de logs do ano (**Absenteísmo · Logs 2026**…);
-   - os gatilhos `aoMudarConfiguracao` e `gatilhoDiario`.
+   - os gatilhos `aoMudarConfiguracao`, `gatilhoDiario` e, desde o Incremento 3, `gatilhoReconciliacao` (a cada 10 min).
 3. Recarregue a planilha (F5): aparece o menu **Absenteísmo**.
 
 `instalarSistema` pode ser rodada quantas vezes quiser: só cria o que falta e nunca muda um valor que já existe.
@@ -68,7 +71,7 @@ São **32 arquivos `.gs`**. Num incremento, crie só os novos e substitua o cont
 
 As linhas com os nomes das empresas, os códigos de endereço, os temas e os acessos **não vão para o GitHub**: são coladas direto na planilha.
 
-- **Empresas:** ID (minúsculas, sem espaço, ex.: `empresa-a`), nome, código do colaborador, código do RH, aparência (`empresa` ou `mediquo`; vazio vale `mediquo`), tema (o **ID da linha na aba Temas**), **ID do serviço** e **ID do atendente** da consulta no AgendaZap, ativa (`sim`/`nao`). A aparência também é trocada pelo RH (aba Aparência) e pelo admin, e a troca grava nesta coluna.
+- **Empresas:** ID (minúsculas, sem espaço, ex.: `empresa-a`), nome, código do colaborador, código do RH, aparência (`empresa` ou `mediquo`; vazio vale `mediquo`), tema (o **ID da linha na aba Temas**), **ID do serviço** e **ID do atendente** da consulta no AgendaZap, ativa (`sim`/`nao`). A aparência também é trocada pelo RH (aba Aparência) e pelo admin, e a troca grava nesta coluna. Desde o Incremento 3, o serviço e o atendente da consulta são os que a agenda do colaborador usa (os números de cada empresa estão na especificação, seção 7, no projeto do Claude). Sem eles, o colaborador envia o atestado mas não consegue agendar, e o **Verificar sistema** mostra ⚠️.
 - **Alertas:** uma linha por empresa para o lembrete: tipo `LEMBRETE`, empresa, tipo de destinatário `COLABORADOR`, **ID do serviço** e **ID do atendente** do lembrete no AgendaZap, horário `09:00`, ativo `sim`.
 
 **Serviço e atendente vão pelo ID numérico** do AgendaZap (`id_servico`, `id_atendente`), nunca pelo nome. Célula com nome é ignorada. O `diagnosticarIntegracoes` mostra o nome ao lado de cada ID para conferir.
@@ -134,6 +137,41 @@ O cadastro de colaboradores só aceita unidades desta aba (Incremento 2). Uma li
 - Cada empresa ativa precisa de pelo menos uma unidade ativa; sem isso o **Verificar sistema** mostra ⚠️ e o cadastro recusa todas as linhas.
 - Linha com empresa desconhecida, nome vazio, `ativa` fora de `sim`/`nao` ou repetida na mesma empresa é ignorada e aparece como ⚠️ com o número da linha.
 
+### Textos ao colaborador (aba Textos)
+
+A instalação cria a aba com os textos padrão. Pode reescrever a coluna **Texto** à vontade (o jurídico valida o de privacidade). Não mude a coluna **Chave**. Chave que faltar ou ficar vazia vale o texto padrão, com ⚠️ na verificação.
+
+| Chave | Onde aparece | Marcadores |
+|---|---|---|
+| `privacidade` | Antes do primeiro envio | — |
+| `aviso_cid` | Sempre junto do envio | — |
+| `link_nao_reconhecido` | Link de um site que não está na aba Plataformas | — |
+| `link_nao_abre` | Link de plataforma que não devolveu o documento | — |
+| `orientacao_consulta` | Embaixo da consulta marcada | `{data}`, `{hora}`, `{medica}` |
+| `consulta_agora` | Destaque na hora da consulta. A primeira frase vira o título | `{medica}` |
+| `consulta_ja_marcada` | Atestado enviado com consulta já marcada | `{data}` (dia e hora) |
+| `declaracao_barrada` | Declaração lida pelo servidor num link (Incremento 5) | — |
+
+`{medica}` é o nome do **primeiro acesso de médica ativo** da aba Acessos.
+
+### Plataformas de atestado digital (aba Plataformas)
+
+A instalação cria as linhas da Mevo e da Memed. Desde o Incremento 3 a aba é lida: só links destes domínios são buscados pelo servidor. Linha com erro fica de fora, com ⚠️ e o número da linha.
+
+| Coluna | O que vai |
+|---|---|
+| ID, Nome | `mevo`, `Mevo` |
+| Domínios aceitos | separados por `;`, exatos (ex.: `re.mevosaude.com.br`) |
+| Padrão do link | caminho com `{codigo}` (ex.: `/{codigo}` ou `/p/{codigo}`) |
+| Parâmetros aceitos do link | separados por `;` (ex.: `hash`); os outros do link colado são descartados |
+| Endereço de validação | `https://…/{token}` ou vazio |
+| Forma de validação, Ativa | como estão; `ativa` = `sim`/`nao` |
+
+### AgendaZap (conferir uma vez)
+
+- Os serviços de consulta de cada empresa com a agenda real da médica. Se a mensagem do WhatsApp de consulta trouxer link para alterar ou cancelar, o ideal é tirá-lo: quem usa o link muda a consulta por fora (a reconciliação acompanha, mas com até 10 min de atraso). Se o AgendaZap permitir, tire também os serviços de consulta da página pública de agendamento.
+- A mensagem de cada serviço de consulta pode levar o endereço de colaborador da própria empresa.
+
 ### Endereços das frentes
 
 | Frente | Endereço |
@@ -162,8 +200,17 @@ Menu **Absenteísmo → Atualizar sistema** (ou `atualizarSistema` no editor). F
 | ⚠️ Avisos abertos: N | Avisos do cadastro na aba **Avisos** da planilha de Estado (reativação, CPF em outra empresa, telefone trocado com consulta marcada). A lista na tela chega com o painel |
 | ⚠️ Nenhum admin ativo | Inclua uma linha `ADMIN` ativa na aba Acessos |
 | ⚠️ Médica ou admin sem código de acesso | Gere o código pela tela `/admin/` → Acessos |
+| ⚠️ Empresas linha N: sem serviço ou atendente da consulta | Preencha as colunas **Serviço da consulta** e **Atendente da consulta** com os números do AgendaZap |
+| ⚠️ Nenhum acesso de médica ativo | A orientação da consulta sai sem o nome da médica: inclua a linha `MEDICA` na aba Acessos |
+| ⚠️ Reconciliação ainda não rodou / parada há N min | Confira o gatilho `gatilhoReconciliacao` (rode `instalarSistema`) e, em **Execuções**, o resumo de cada execução |
+| ⚠️ Cancelamentos pendentes no AgendaZap: N | Cancelamento que o AgendaZap recusou: a reconciliação repete a cada 10 min. Se não sumir, confira o agendamento no AgendaZap |
+| ⚠️ Avisos abertos: N (Incremento 3) | Também: **Conflito de cadastro** (RH e admin: o AgendaZap recusou o CPF ou o telefone; corrija o cadastro), **Agendamento feito por fora** e **Remarcação ambígua** (admin: confira no AgendaZap) |
 
 **Menu da planilha** (além de Atualizar, Recarregar, Rodar testes, Verificar e Diagnosticar): **Desbloquear CPF…** (os dois escopos, colaborador e equipe) e **Encerrar sessões…** (pelo ID da empresa ou pelo CPF de uma pessoa). Cada uso fica no log de Eventos com o seu e-mail.
+
+**Rastrear um caso** (suporte, no editor): abra o arquivo `92_Suporte`, preencha no topo `cpf` (do colaborador) **ou** `codigo` (os 8 caracteres que a tela mostrou no erro), salve, escolha **`rastrearCaso`** e **Executar**. O Registro de execução mostra a linha do tempo: casos, histórico, agendamentos, sessões, eventos, integrações e falhas, sem CID nem dado lido do atestado. Apague o valor depois.
+
+**Arquivos no Drive:** cada documento enviado fica em `Absenteísmo/{empresa}/{ano}/Atestados/`, com o ID do caso como nome (sem nome, CPF ou CID). Sem compartilhamento: só sai pela API. Se a planilha falhar depois de gravar o arquivo, ele vai para `Absenteísmo/_orfaos/` (nada é apagado).
 
 ## 8. Vercel
 
@@ -187,6 +234,7 @@ Sem variáveis de ambiente nem segredos na Vercel.
 | `agenda.antecedencia_minutos`, `agenda.janela_dias` | `60`, `7` | Horários oferecidos: de 1 h a 7 dias à frente |
 | `lembrete.inicio`, `lembrete.fim`, `lembrete.por_minuto` | `09:00`, `12:00`, `2` | Fila diária de lembretes |
 | `consulta.destaque_antes_minutos` | `10` | Quando aparece "Sua consulta é agora" |
+| `consulta.duracao_minutos` | `30` | Duração da consulta: o destaque vai até o fim dela, e só então a consulta sai da tela (incluída pela instalação no Incremento 3) |
 
 Valor inválido **para a operação** e aparece no log técnico e na verificação: o sistema nunca usa um valor padrão escondido.
 
@@ -201,4 +249,5 @@ Registrados aqui para que fiquem visíveis a quem opera o sistema.
 - **Desempenho acima de tudo (D3):** a sessão não reconfere o cadastro a cada chamada; sair, inativar, mudar papel ou empresa e "Encerrar sessões" revogam na hora.
 - **Cache com dado de saúde (D5):** as listas do painel ficam no cache do servidor (comprimidas, por até 6 h, por empresa), sempre atrás da checagem de papel e empresa.
 - **CPF em texto claro nos logs:** como no Portal de NF. A planilha de logs é compartilhada só com o admin.
+- **Envio por link (Incremento 3):** o servidor grava o que a plataforma devolver no endereço oficial (PDF, página ou dados). Se a Memed devolver só a casca da página montada por JavaScript, o arquivo guardado não terá o texto do atestado: a leitura e a barreira de declaração por link chegam no Incremento 5, com base no diagnóstico das integrações (`TESTE.md`, 0.2). Enquanto isso, o caso segue com consulta e "leitura pendente", e o RH e a médica podem pedir o PDF.
 - **Endereços legíveis (D28):** decidido em 22/12/2026. Os códigos de endereço são palavras (`/colaborador`, `/rh`), não sequências aleatórias. Quem digitar um endereço comum vê a logo e as cores da empresa dona dele, e pode concluir que ela é cliente. O login continua exigindo CPF e nascimento de alguém daquela empresa, e nenhum dado aparece antes do login. Para voltar ao endereço difícil de adivinhar, basta trocar a célula por uma sequência aleatória de 16 ou mais caracteres.
