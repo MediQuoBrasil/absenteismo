@@ -3,7 +3,8 @@
  *
  * Um item por linha, com ✅, ⚠️ ou ❌: configuração (com acessos e, desde o Incremento 2, unidades
  * por empresa; desde o Incremento 3, serviço da consulta por empresa, médica da orientação e a última
- * reconciliação), Script Properties, gatilhos, planilhas e
+ * reconciliação; desde o Incremento 4, o lembrete de cada empresa, o gatilho dos lembretes e a fila
+ * de hoje), Script Properties, gatilhos, planilhas e
  * pastas, AgendaZap (só GET), fila, cancelamentos pendentes, avisos, pausas, modo teste, versão
  * publicada e funções de entrada (para achar um `.gs` que ficou de fora na colagem).
  */
@@ -15,7 +16,7 @@
 const FUNCOES_DE_ENTRADA = Object.freeze([
   'doGet', 'doPost', 'onOpen', 'instalarSistema', 'atualizarSistema', 'verificarSistema', 'testarTudo',
   'testarIntegracoes', 'diagnosticarIntegracoes', 'aoMudarConfiguracao', 'gatilhoDiario', 'gatilhoReconciliacao',
-  'rastrearCaso',
+  'gatilhoLembretes', 'rastrearCaso', 'simularLembretesDeHoje',
   'menuAtualizarSistema', 'menuRecarregarConfiguracao', 'menuRodarTestes', 'menuVerificarSistema',
   'menuDiagnosticarIntegracoes', 'menuAlternarPausaLembretes', 'menuAlternarPausaReconciliacao',
   'menuDesbloquearCpf', 'menuEncerrarSessoes',
@@ -48,7 +49,9 @@ const SENTINELAS_DE_ARQUIVO = Object.freeze([
   ['31_Envio', () => typeof acaoColabEnviarPdf],
   ['35_Plataformas', () => typeof reconhecerLink],
   ['40_Drive', () => typeof salvarDocumentoDoCaso],
+  ['50_Fila', () => typeof lerFilaDoDia],
   ['51_AgendaZap', () => typeof chamarAgendaZap],
+  ['52_Lembretes', () => typeof planejarLembretes],
   ['53_Agenda', () => typeof acaoColabAgendar],
   ['54_Reconciliacao', () => typeof planejarReconciliacao],
   ['60_Avisos', () => typeof gravarAvisos],
@@ -66,9 +69,6 @@ const SENTINELAS_DE_ARQUIVO = Object.freeze([
   ['93_Diagnostico', () => typeof diagnosticarAgendaZap],
   ['94_Cid11', () => typeof chamarOms],
 ]);
-
-/** Item de fila parado há mais que isto (ms) vira ⚠️. */
-const FILA_ATRASO_MS = 30 * 60 * 1000;
 
 /**
  * @typedef {Object} ResultadoVerificacao
@@ -220,10 +220,9 @@ const verificarSistemaComResultado = () => {
     tentar('Fila e agendamentos', () => {
       const agora = Date.now();
       const todas = { empresa: ESCOPO_TODAS };
-      const fila = lerComEscopo(cfg, ABAS_ESTADO.FILA, todas);
-      const atrasados = fila.filter((l) => l.valores[5] === 'PENDENTE'
-        && (instanteDaCelula(l.valores[7]) ?? agora) < agora - FILA_ATRASO_MS);
-      item(atrasados.length > 0 ? '⚠️' : '✅', `Fila de lembretes: ${fila.length} item(ns), ${atrasados.length} atrasado(s)`);
+      const fila = lerComEscopo(cfg, ABAS_ESTADO.FILA, todas).map(itemFilaDaLinha);
+      const ultima = Number(props.getProperty(LEMBRETES.PROP_ULTIMA_EXECUCAO)) || null;
+      linhasDosLembretes(cfg, fila, ultima, agora).forEach(([simbolo, texto]) => item(simbolo, texto));
       const pendentes = lerComEscopo(cfg, ABAS_ESTADO.AGENDAMENTOS, todas).filter((l) => String(l.valores[11] ?? '') !== '');
       item(pendentes.length > 0 ? '⚠️' : '✅', `Cancelamentos pendentes no AgendaZap: ${pendentes.length}`);
       const avisos = lerComEscopo(cfg, ABAS_ESTADO.AVISOS, todas).filter((l) => l.valores[8] === 'ABERTO');

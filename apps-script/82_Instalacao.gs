@@ -330,11 +330,13 @@ const chavesDeCacheDoSistema = (empresas, servicos, dias) => [
   'med',
   ...empresas.flatMap((e) => [`tema:${e}`, `cad:${e}`, `lista:ver:${e}`, `dat:${e}`, ...dias.map((d) => `hor:${e}:${d}`)]),
   ...servicos.map((s) => `${AGENDAZAP.PREFIXO_FORM}${s}`),
+  ...dias.slice(0, 1).flatMap((d) => [`${LEMBRETES.PREFIXO_MONTADA}${d}`, `${LEMBRETES.PREFIXO_VAZIA}${d}`]),
 ];
 
 /**
  * Limpa todos os caches do sistema (configuração, temas, médicos, índices, listas, horários,
- * formulários do AgendaZap). As listas comprimidas ficam inválidas porque a versão some.
+ * formulários do AgendaZap e as marcas da fila de lembretes de hoje, para uma mudança na aba
+ * Alertas valer na hora). As listas comprimidas ficam inválidas porque a versão some.
  * Lê Empresas e Alertas direto da planilha, sem validar (funciona mesmo com configuração inválida).
  * @returns {number} Chaves removidas.
  */

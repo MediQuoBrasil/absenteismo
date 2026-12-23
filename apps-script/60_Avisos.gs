@@ -8,7 +8,9 @@
  *
  * Incremento 2: só a gravação, usada pelo cadastro (reativação, CPF em outra empresa, telefone
  * alterado com consulta marcada). Incremento 3: conflito de cadastro no AgendaZap (RH e admin),
- * agendamento feito por fora e remarcação ambígua (admin), vindos da agenda e da reconciliação. A lista no topo do RH e do admin e "Marcar como resolvido"
+ * agendamento feito por fora e remarcação ambígua (admin), vindos da agenda e da reconciliação.
+ * Incremento 4: lembrete recusado e resumo dos lembretes do dia (RH e admin), fila de lembretes que
+ * não coube (admin). A lista no topo do RH e do admin e "Marcar como resolvido"
  * (`gestao.avisoResolver`) chegam com o painel (Incremento 7); até lá, os avisos ficam na aba e a
  * contagem de abertos aparece no "Verificar sistema".
  */
@@ -34,6 +36,9 @@ const TIPOS_AVISO = Object.freeze({
   CONFLITO_CADASTRO: 'Conflito de cadastro',
   AGENDAMENTO_FORA: 'Agendamento feito por fora',
   REMARCACAO_AMBIGUA: 'Remarcação ambígua',
+  LEMBRETE_RECUSADO: 'Lembrete recusado',
+  RESUMO_LEMBRETES: 'Resumo dos lembretes',
+  FILA_NAO_COUBE: 'Fila de lembretes não coube',
 });
 
 /**

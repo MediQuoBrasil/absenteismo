@@ -7,7 +7,8 @@ Cada incremento acrescenta casos às suítes e atualiza a contagem esperada abai
 | 0 · Fundação e diagnóstico | ✅ 61/61 | ✅ 18/18 |
 | 1 · Configuração, acessos, temas, login, bloqueio e desbloqueio | ✅ 97/97 | ✅ 36/36 |
 | 2 · Cadastro por planilha e manual | ✅ 121/121 | ✅ 47/47 |
-| 3 · Envio do atestado e agendamento | **✅ 153/153** | **✅ 56/56** |
+| 3 · Envio do atestado e agendamento | ✅ 153/153 | ✅ 56/56 |
+| 4 · Lembretes | **✅ 171/171** | **✅ 56/56** (sem casos novos: os lembretes são só do servidor) |
 
 ---
 
@@ -262,6 +263,52 @@ Só se tiver um segundo celular de teste em `teste.telefones`: cadastre um colab
 2. Confira no painel do AgendaZap: nenhum agendamento de teste ativo.
 3. Avisos de teste: mude a Situação para `RESOLVIDO` na aba Avisos. Casos de teste ficam na planilha de teste (nada é apagado).
 4. `teste.ativo = nao` e **Recarregar configuração**, quando terminar.
+
+## Incremento 4 · Lembretes
+
+Use o **modo teste** (`teste.ativo = sim`) com o seu celular em `teste.telefones`: só os telefones de teste recebem lembrete, e a fila fica na planilha **[TESTE] Absenteísmo · Estado**. Os lembretes são agendamentos no serviço de lembrete (não ocupam a agenda da médica).
+
+### 4.1 Atualizar
+
+| # | O que fazer | Esperado |
+|---|---|---|
+| 1 | Criar os **2 arquivos novos** (`50_Fila`, `52_Lembretes`) e substituir o conteúdo dos **8 alterados** (`00_Config`, `60_Avisos`, `80_Gatilhos`, `82_Instalacao`, `83_Verificacao`, `84_Versao`, `90_Testes`, `92_Suporte`) | São 40 `.gs` |
+| 2 | Aba **Alertas** da configuração: uma linha por empresa (`CONFIGURACAO.md`, passo 6) | — |
+| 3 | Menu **Absenteísmo → Atualizar sistema** | Testes **✅ 171/171** e última linha **✅ Sistema atualizado (versão 0.5.0)**. A instalação criou o gatilho `gatilhoLembretes` |
+| 4 | **Implantar → Gerenciar implantações → ✏️ → Nova versão** | — |
+| 5 | Esperar 2 min e menu **Verificar sistema** | Nenhum ❌; **✅ Versão 0.5.0**; **✅ Lembretes de {empresa}: serviço …, atendente …, a partir de 09:00** para cada empresa; **✅ Lembretes: gatilho rodando**; **✅ Fila de lembretes de hoje: …** |
+| 6 | Abrir `https://{endereço da Vercel}/teste/` | **✅ 56/56** e "Frontend 0.5.0" |
+
+### 4.2 Roteiro
+
+O lembrete só começa **no dia seguinte** ao envio e só sai entre `lembrete.inicio` e `lembrete.fim`. Os passos 3 e 4 adiantam isso para o teste não esperar até amanhã às 09:00.
+
+| # | O que fazer | Esperado (aceite) |
+|---|---|---|
+| 1 | Com o colaborador de teste (o **seu** CPF e celular), enviar um PDF e **não agendar** | Agenda na tela, caso `PENDENTE_AGENDAMENTO` na aba Casos |
+| 2 | No editor, arquivo `92_Suporte` → **`simularLembretesDeHoje`** → Executar | Você aparece em **Ficam de fora**, com "ficou pendente hoje: o lembrete começa amanhã" |
+| 3 | Aba **Casos** (planilha de teste): na coluna **Enviado em** do seu caso, ponha a data de **ontem** (mesma hora) | — |
+| 4 | Se agora não estiver entre 09:00 e 12:00: aba **Parametros**, `lembrete.inicio` = a hora atual arredondada para baixo (ex.: `15:00`) e `lembrete.fim` = uma hora depois. Em qualquer caso, menu **Recarregar configuração** (a fila do dia é remontada na hora) | — |
+| 5 | **`simularLembretesDeHoje`** de novo | Você em **Recebem hoje**, na posição 1, "pendente desde {ontem}", o serviço de lembrete da sua empresa e "ainda não está na fila" |
+| 6 | Esperar 1 a 2 min | Chega **um** WhatsApp do AgendaZap com a mensagem do serviço de lembrete **da sua empresa** (e o endereço de colaborador dela). Aba **Fila**: uma linha `{hoje}|{seu ID}|COLABORADOR`, `ENVIADO`, com data e hora e o ID do AgendaZap |
+| 7 | Menu **Recarregar configuração** (remonta a fila) e esperar 3 min | **Nenhum** WhatsApp novo; a aba Fila continua com **uma** linha sua de hoje (um por pessoa por dia, mesmo com reprocessamento) |
+| 8 | **`simularLembretesDeHoje`** | Você em **Recebem hoje** com "na fila: ENVIADO" (a simulação bate com o que saiu) |
+| 9 | Menu **Pausar ou retomar lembretes** → pausar. Em **Execuções**, abra uma execução de `gatilhoLembretes` | O resumo diz `pausado: true`. **Verificar sistema**: ⚠️ Lembretes pausados. Retome pelo mesmo menu |
+| 10 | Agendar a consulta pela tela do colaborador. **`simularLembretesDeHoje`** | Você sai de **Recebem hoje** e aparece só em "Já na fila de hoje e sem pendência agora". Amanhã não sai lembrete (quem agendou sai da fila) |
+| 11 | Depois de `lembrete.fim`, aba **Avisos** | `RH · Resumo dos lembretes` e `ADMIN · Resumo dos lembretes` da sua empresa: "Lembretes de {hoje}: 1 enviado(s), 0 recusado(s)…" |
+| 12 | Planilha de logs do ano | **Eventos**: `Lembrete · Enviado` (com o seu CPF e o caso), `Resumo dos lembretes` e `Suporte: simularLembretesDeHoje` com o seu e-mail. **Integracoes**: `POST /agendamentos (lembrete)` com status e tempo. **Execuções**: um resumo de `gatilhoLembretes` por minuto, mesmo sem nada a fazer |
+| 13 | `92_Suporte`, `cpf: '{o seu CPF}'` → **`rastrearCaso`** | Na linha do tempo, `Evento · Lembrete · Enviado`. Apague o CPF do arquivo depois |
+| 14 | Volte `lembrete.inicio = 09:00` e `lembrete.fim = 12:00` e **Recarregar configuração** | — |
+
+### 4.3 Recusa do AgendaZap (opcional)
+
+Só se tiver um segundo celular de teste em `teste.telefones`: um colaborador de teste com o **mesmo CPF** de um cliente que já existe no AgendaZap com **outro telefone**, e um caso pendente desde ontem (passos 3 e 4). Esperado: na aba Fila, `RECUSADO` com o retorno da API (ex.: "HTTP 422: CPF já está cadastrado…"); aba **Falhas** com `lembretes/enviar · LEMBRETE_RECUSADO`; aba **Avisos** com `RH · Lembrete recusado` e `ADMIN · Lembrete recusado`; nenhuma nova tentativa no mesmo dia e **nunca** outro CPF (no AgendaZap, nenhum agendamento com CPF diferente do cadastro).
+
+### 4.4 Limpar
+
+1. Cancele a consulta de teste pela tela do colaborador (ela ocupa a agenda da médica).
+2. Avisos de teste: Situação `RESOLVIDO` na aba Avisos.
+3. `teste.ativo = nao` e **Recarregar configuração**, quando terminar.
 
 ## Se algo não sair como esperado
 

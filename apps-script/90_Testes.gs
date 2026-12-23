@@ -7,6 +7,9 @@
  * Incremento 2: unidades, regras do cadastro, importação por planilha, cadastro manual e avisos.
  * Incremento 3: transições do caso, envio (PDF e link), janela e horários da agenda, estado da tela do
  * colaborador, reconciliação, configuração da agenda, suporte e as ações do colaborador no HTTP.
+ * Incremento 4: aba Alertas, plano dos lembretes (quem recebe, ordem, quem fica de fora), fila (linha,
+ * escala de envios, horário, resultado do envio, idempotência), fechamento do dia, simulação e
+ * verificação.
  *
  * Como rodar: no editor, selecione `testarTudo` e clique em Executar. O registro mostra cada falha
  * e o resumo; se algo falhar, a execução termina com erro (vermelha em "Execuções").
@@ -151,6 +154,10 @@ const configBrutaTeste = () => {
       ['empresa-a', 'Empresa A', CODIGOS_TESTE.A_COLAB, CODIGOS_TESTE.A_RH, 'empresa', 'tema-a', '1', '2', 'sim'],
       ['empresa-b', 'Empresa B', CODIGOS_TESTE.B_COLAB, '', 'mediquo', '', '3', '4', 'sim'],
       ['empresa-c', 'Empresa C', CODIGOS_TESTE.INATIVA, '', 'mediquo', '', '', '', 'nao'],
+    ],
+    alertas: [
+      ['LEMBRETE', 'empresa-a', 'COLABORADOR', '1945', '140812', '', 'sim'],
+      ['LEMBRETE', 'empresa-b', 'COLABORADOR', '1952', '140812', '10:00', 'sim'],
     ],
     temas: [['tema-a', 'Tema A', JSON.stringify(tokensTeste()), 'LOGO_aaaaaaaaaaaaaaaaaaaa']],
     acessos: [
@@ -586,13 +593,14 @@ const testesGatilhos = () => {
     ['Tudo certo: nada a fazer', () => {
       const p = planejarGatilhos([
         g('1', 'aoMudarConfiguracao', 'onChange', cfg), g('2', 'gatilhoDiario', 'tempo'), g('5', 'gatilhoReconciliacao', 'tempo'),
+        g('6', 'gatilhoLembretes', 'tempo'),
       ], GATILHOS_ESPERADOS, cfg);
       afirmarIgual(p.criar.length + p.remover.length, 0, 'nada');
     }],
     ['Repetido, de outra planilha e de função que não existe mais: remove', () => {
       const p = planejarGatilhos([
         g('1', 'aoMudarConfiguracao', 'onChange', 'OUTRA'), g('2', 'gatilhoDiario', 'tempo'), g('3', 'gatilhoDiario', 'tempo'),
-        g('4', 'funcaoAntiga', 'tempo'), g('5', 'gatilhoReconciliacao', 'tempo'),
+        g('4', 'funcaoAntiga', 'tempo'), g('5', 'gatilhoReconciliacao', 'tempo'), g('6', 'gatilhoLembretes', 'tempo'),
       ], GATILHOS_ESPERADOS, cfg);
       afirmarIgual(p.remover.sort().join(), '1,3,4', 'remover');
       afirmarIgual(p.criar.map((e) => e.handler).join(), 'aoMudarConfiguracao', 'recriar');
@@ -666,7 +674,8 @@ const testesInstalacao = () => rodarSuite('Instalação e estrutura', [
   }],
   ['Caches do sistema: config, temas, índices, listas, horários e formulários', () => {
     const chaves = chavesDeCacheDoSistema(['empresa-a'], [1234], ['2027-01-04']);
-    ['cfg', 'med', 'tema:empresa-a', 'cad:empresa-a', 'lista:ver:empresa-a', 'hor:empresa-a:2027-01-04', 'az:form:1234']
+    ['cfg', 'med', 'tema:empresa-a', 'cad:empresa-a', 'lista:ver:empresa-a', 'hor:empresa-a:2027-01-04', 'az:form:1234',
+      'lem:montada:2027-01-04', 'lem:vazia:2027-01-04']
       .forEach((c) => afirmarIgual(chaves.includes(c), true, c));
   }],
   ['Plataformas iniciais viram linhas completas da aba', () => {
@@ -1656,6 +1665,243 @@ const testesSuporteEHttpColaborador = () => rodarSuite('Suporte e ações do col
   }],
 ]);
 
+/* ═════════════════════════ Incremento 4 ═════════════════════════ */
+
+/** Terça, 05/01/2027, 09:00 em São Paulo. */
+const T_LEM = Date.UTC(2027, 0, 5, 12, 0);
+const DIA_LEM = '2027-01-05';
+
+/**
+ * Caso pendente para os testes dos lembretes.
+ * @param {string} id
+ * @param {string} colaborador
+ * @param {string} empresa
+ * @param {number} enviadoEm
+ * @returns {Caso}
+ */
+const casoPendenteTeste = (id, colaborador, empresa, enviadoEm) => casoEnviadoTeste({
+  id, colaborador, empresa, enviadoEm,
+});
+
+/**
+ * Item da fila para os testes.
+ * @param {Partial<ItemFila>} [c]
+ * @returns {ItemFila}
+ */
+const itemFilaTeste = (c = {}) => ({
+  linha: 2,
+  chave: chaveDoItemFila(DIA_LEM, 'c1', 'COLABORADOR'),
+  dia: DIA_LEM,
+  colaborador: 'c1',
+  destinatario: 'COLABORADOR',
+  empresa: 'empresa-a',
+  caso: 'k1',
+  alerta: 'LEMBRETE',
+  pendenteDesde: T_LEM - (2 * 24 * HORA_MS),
+  situacao: SITUACOES_FILA.ENVIANDO,
+  tentativas: 0,
+  proximaTentativa: T_LEM,
+  ultimoErro: '',
+  dataHora: '',
+  idAz: '',
+  hashAz: '',
+  criadoEm: T_LEM - MIN_MS,
+  ...c,
+});
+
+/** @returns {ResultadoCaso[]} */
+const testesAlertas = () => {
+  const { empresas } = configTeste();
+  const fim = { hora: 12, minuto: 0 };
+  return rodarSuite('Aba Alertas (7.5)', [
+    ['Alerta por empresa: serviço e atendente; horário próprio ou o de lembrete.inicio', () => {
+      const c = configTeste();
+      const a = alertaDoLembrete(c, 'empresa-a');
+      afirmarIgual(`${a.servico}|${a.atendente}|${a.inicio}|${a.destinatario}`, '1945|140812|null|COLABORADOR', 'empresa-a');
+      afirmarIgual(textoDaHora(alertaDoLembrete(c, 'empresa-b').inicio), '10:00', 'empresa-b às 10:00');
+      afirmarIgual(alertaDoLembrete(c, 'empresa-c'), null, 'sem alerta');
+      afirmarIgual(c.avisos.some((x) => /Alertas/.test(x)), false, 'sem aviso');
+    }],
+    ['Linha inválida fica de fora com aviso; repetida ativa vale a primeira; vazia é ignorada', () => {
+      const r = lerAlertasConfig([
+        ['LEMBRETE', 'empresa-a', 'COLABORADOR', '1945', '140812', '', 'sim'],
+        ['AVISO', 'empresa-a', 'COLABORADOR', '1', '2', '', 'sim'], ['LEMBRETE', 'empresa-x', 'COLABORADOR', '1', '2', '', 'sim'],
+        ['LEMBRETE', 'empresa-b', 'COORDENADOR', '1', '2', '', 'sim'], ['LEMBRETE', 'empresa-b', 'COLABORADOR', '', '2', '', 'sim'],
+        ['LEMBRETE', 'empresa-b', 'COLABORADOR', '1', '2', '12:00', 'sim'], ['LEMBRETE', 'empresa-b', 'COLABORADOR', '1', '2', '9h', 'sim'],
+        ['LEMBRETE', 'empresa-b', 'COLABORADOR', '1', '2', '', 'talvez'], ['lembrete', 'Empresa-A', 'colaborador', '9', '9', '', 'sim'],
+        ['LEMBRETE', 'empresa-a', 'COLABORADOR', '9', '9', '', 'nao'], ['', '', '', '', '', '', ''],
+      ], empresas, fim);
+      afirmarIgual(r.alertas.map((a) => `${a.empresa}:${a.servico}:${a.ativo}`).join(), 'empresa-a:1945:true,empresa-a:9:false', 'válidas');
+      afirmarIgual(r.avisos.length, 8, 'avisos');
+      afirmarIgual(r.avisos.some((x) => /repetido/.test(x)), true, 'repetida');
+    }],
+    ['Empresa ativa com endereço de colaborador e sem lembrete ativo: aviso na verificação', () => {
+      const semAlertas = validarConfig({ ...configBrutaTeste(), alertas: [] });
+      afirmarIgual(semAlertas.avisos.filter((x) => /sem lembrete ativo/.test(x)).length, 2, 'empresa-a e empresa-b');
+      const inativo = validarConfig({ ...configBrutaTeste(), alertas: [['LEMBRETE', 'empresa-a', 'COLABORADOR', '1945', '140812', '', 'nao']] });
+      afirmarIgual(inativo.avisos.some((x) => /empresa-a sem lembrete ativo/.test(x)), true, 'inativo conta como sem');
+    }],
+  ]);
+};
+
+/** @returns {ResultadoCaso[]} */
+const testesPlanoLembretes = () => {
+  const config = configTeste();
+  const dias = (n) => n * 24 * HORA_MS;
+  const colaboradores = [
+    registroTeste({ id: 'c1' }), registroTeste({ id: 'c2', linha: 3, cpf: CPFS_TESTE.RH_A, telefone: '34991112222' }),
+    registroTeste({ id: 'c3', linha: 4, cpf: CPFS_TESTE.MEDICA, empresa: 'empresa-b', unidade: 'Matriz' }),
+    registroTeste({ id: 'c4', linha: 5, cpf: CPFS_TESTE.ADMIN, ativo: false }),
+    registroTeste({ id: 'c5', linha: 6, cpf: '11122233396', telefone: '34993334444' }),
+  ];
+  const plano = (pendentes, agendamentos = [], cfg = config) => planejarLembretes({
+    config: cfg, pendentes, agendamentos, colaboradores, agora: T_LEM,
+  });
+  return rodarSuite('Plano dos lembretes (7.4)', [
+    ['Pendente desde: envio, última volta a pendente (cancelar, faltar, cancelado por fora) e reclassificação', () => {
+      const caso = casoPendenteTeste('k1', 'c1', 'empresa-a', T_LEM - dias(5));
+      afirmarIgual(pendenteDesdeDoCaso(caso, []), T_LEM - dias(5), 'envio');
+      const ags = [
+        { casos: ['k1'], situacao: 'CANCELADO_COLAB', encerradoEm: T_LEM - dias(3) }, { casos: ['k1'], situacao: 'FALTOU', encerradoEm: T_LEM - dias(1) },
+        { casos: ['k1'], situacao: 'REAGENDADO', encerradoEm: T_LEM - 1000 }, { casos: ['k9'], situacao: 'CANCELADO_FORA', encerradoEm: T_LEM },
+      ];
+      afirmarIgual(pendenteDesdeDoCaso(caso, ags), T_LEM - dias(1), 'falta mais recente; remarcação e outro caso não contam');
+      afirmarIgual(pendenteDesdeDoCaso({ ...caso, tipoConfirmado: { tipo: 'atestado', em: T_LEM - 5000 } }, ags), T_LEM - 5000, 'voltou a atestado');
+    }],
+    ['Recebe quem está pendente desde antes de hoje; quem espera há mais tempo sai antes', () => {
+      const p = plano([
+        casoPendenteTeste('k1', 'c1', 'empresa-a', T_LEM - dias(2)), casoPendenteTeste('k2', 'c2', 'empresa-a', T_LEM - (9 * HORA_MS) - 1000),
+        casoPendenteTeste('k3', 'c3', 'empresa-b', T_LEM - dias(3)), casoPendenteTeste('k5', 'c5', 'empresa-a', T_LEM - HORA_MS),
+      ]);
+      afirmarIgual(p.recebem.map((x) => x.colaborador).join(), 'c3,c1,c2', 'ordem (c2: ontem às 23:59)');
+      afirmarIgual(`${p.deFora[0].colaborador}|${p.deFora[0].motivo}`, 'c5|ficou pendente hoje: o lembrete começa amanhã', 'hoje');
+      afirmarIgual(p.recebem[0].alerta.servico, 1952, 'cada empresa com o próprio serviço');
+      afirmarIgual(p.dia, DIA_LEM, 'dia');
+    }],
+    ['De fora com o motivo: inativo, empresa sem lembrete, empresa inativa, telefone fora do modo teste', () => {
+      const casos = [casoPendenteTeste('k4', 'c4', 'empresa-a', T_LEM - dias(2)), casoPendenteTeste('k1', 'c1', 'empresa-a', T_LEM - dias(2))];
+      afirmarIgual(plano(casos).deFora.map((x) => x.motivo).join(), 'colaborador inativo ou fora do cadastro', 'inativo');
+      afirmarIgual(plano(casos, [], { ...config, alertas: [] }).deFora.find((x) => x.colaborador === 'c1').motivo, 'empresa sem lembrete ativo na aba Alertas', 'sem alerta');
+      const inativa = { ...config, empresas: { ...config.empresas, 'empresa-a': { ...config.empresas['empresa-a'], ativa: false } } };
+      afirmarIgual(plano(casos, [], inativa).deFora[0].motivo, 'empresa inativa', 'empresa inativa');
+      const teste = { ...config, teste: { ativo: true, telefones: ['34991112222'] } };
+      afirmarIgual(plano(casos, [], teste).deFora.find((x) => x.colaborador === 'c1').motivo, 'modo teste: telefone fora de teste.telefones', 'modo teste');
+    }],
+    ['Uma pessoa, um lembrete: dois casos pendentes (consulta compartilhada cancelada) viram um item do mais antigo', () => {
+      const p = plano([casoPendenteTeste('k2', 'c1', 'empresa-a', T_LEM - dias(1)), casoPendenteTeste('k1', 'c1', 'empresa-a', T_LEM - dias(4))]);
+      afirmarIgual(`${p.recebem.length}|${p.recebem[0].caso}`, '1|k1', 'um item');
+      const casoAgendado = { ...casoPendenteTeste('k8', 'c2', 'empresa-a', T_LEM - dias(4)), situacao: SITUACOES_CASO.AGENDADO };
+      afirmarIgual(plano([casoAgendado]).recebem.length + plano([casoAgendado]).deFora.length, 0, 'agendado não entra');
+    }],
+    ['Item novo: chave do dia e saída a partir do horário do alerta da empresa', () => {
+      const [b, a] = plano([casoPendenteTeste('k3', 'c3', 'empresa-b', T_LEM - dias(3)), casoPendenteTeste('k1', 'c1', 'empresa-a', T_LEM - dias(2))]).recebem;
+      const itemB = novoItemDeLembrete(config, b, DIA_LEM, T_LEM);
+      afirmarIgual(`${itemB.chave}|${itemB.situacao}|${dataHoraLocal(itemB.proximaTentativa)}`, '2027-01-05|c3|COLABORADOR|PENDENTE|2027-01-05 10:00', 'empresa-b');
+      afirmarIgual(novoItemDeLembrete(config, a, DIA_LEM, T_LEM + MIN_MS).proximaTentativa, T_LEM + MIN_MS, 'empresa-a: agora');
+    }],
+    ['Janela em São Paulo e vagas até 12:00 (2 por minuto)', () => {
+      const j = janelaDoDia(config, T_LEM + HORA_MS);
+      afirmarIgual(`${j.dia}|${dataHoraLocal(j.inicio)}|${dataHoraLocal(j.fim)}`, '2027-01-05|2027-01-05 09:00|2027-01-05 12:00', 'janela');
+      afirmarIgual(capacidadeRestante(T_LEM - HORA_MS, j, 2), 360, 'antes das 09:00');
+      afirmarIgual(capacidadeRestante(j.fim - 30000, j, 2), 0, '11:59:30');
+      afirmarIgual(capacidadeRestante(j.fim + 1, j, 2), 0, 'depois do fim');
+      afirmarIgual(janelaDoDia(config, Date.UTC(2027, 0, 6, 2, 59)).dia, DIA_LEM, '23:59 ainda é o mesmo dia');
+    }],
+  ]);
+};
+
+/** @returns {ResultadoCaso[]} */
+const testesFilaLembretes = () => {
+  const config = configTeste();
+  return rodarSuite('Fila e envio dos lembretes (7.4, D10)', [
+    ['Linha da aba Fila: ida e volta; dia, pessoa e destinatário vêm da chave', () => {
+      const item = itemFilaTeste({ dataHora: '2027-01-05 09:00', idAz: '901', hashAz: 'h901', ultimoErro: '=x' });
+      const valores = valoresDoItemFila(item);
+      afirmarIgual(valores.length, CABECALHOS_ESTADO[ABAS_ESTADO.FILA].length, 'colunas');
+      afirmarIgual(valores[8], "'=x", 'erro sem fórmula');
+      const volta = itemFilaDaLinha({ linha: 9, valores: valores.map((v) => (typeof v === 'string' && v.startsWith("'") ? v.slice(1) : v)) });
+      ['chave', 'dia', 'colaborador', 'destinatario', 'empresa', 'caso', 'situacao', 'pendenteDesde', 'proximaTentativa', 'dataHora', 'idAz', 'criadoEm']
+        .forEach((campo) => afirmarIgual(volta[campo], item[campo], campo));
+    }],
+    ['Escala de envios: 30 s entre um e outro; vez já reservada por outra execução fica para a próxima', () => {
+      afirmarIgual(horariosDeEnvio(T_LEM, 0, 2).map((h) => h - T_LEM).join(), '0,30000', 'dois');
+      afirmarIgual(horariosDeEnvio(T_LEM, T_LEM - 10000, 2).map((h) => h - T_LEM).join(), '20000,50000', 'espera a vez');
+      afirmarIgual(horariosDeEnvio(T_LEM, T_LEM + 15000, 2).length, 0, 'ocupada');
+      afirmarIgual(horariosDeEnvio(T_LEM, 0, 1).length, 1, 'um por minuto');
+    }],
+    ['Horário do lembrete: o primeiro livre a partir do minuto atual; recusado passa ao seguinte', () => {
+      const horas = ['10:00', '09:00', '09:30'];
+      const em = (hhmm, s = 0) => instanteDaDataHora(`${DIA_LEM} ${hhmm}`) + (s * 1000);
+      afirmarIgual(escolherHorarioLembrete(horas, DIA_LEM, em('09:00', 40), new Set()), '09:00', 'mesmo minuto');
+      afirmarIgual(escolherHorarioLembrete(horas, DIA_LEM, em('09:10'), new Set()), '09:30', 'próximo');
+      afirmarIgual(escolherHorarioLembrete(horas, DIA_LEM, em('09:10'), new Set(['09:30'])), '10:00', 'recusado');
+      afirmarIgual(escolherHorarioLembrete(horas, DIA_LEM, em('10:01'), new Set()), null, 'nenhum');
+    }],
+    ['Depois do envio: sucesso; transitório espera 1, 2 e 4 min; recusa ou 3ª falha encerram o dia', () => {
+      const ok = itemDepoisDoEnvio(itemFilaTeste(), { resultado: RESULTADOS_AZ.SUCESSO, motivo: '', id: '9', hash: 'h9' }, T_LEM, '2027-01-05 09:00');
+      afirmarIgual(`${ok.situacao}|${ok.idAz}|${ok.dataHora}|${ok.tentativas}`, 'ENVIADO|9|2027-01-05 09:00|1', 'sucesso');
+      const t1 = itemDepoisDoEnvio(itemFilaTeste(), { resultado: RESULTADOS_AZ.TRANSITORIO, motivo: 'HTTP 503' }, T_LEM, '');
+      afirmarIgual(`${t1.situacao}|${t1.proximaTentativa - T_LEM}|${t1.ultimoErro}`, 'PENDENTE|60000|HTTP 503', '1ª');
+      const t2 = itemDepoisDoEnvio(t1, { resultado: LEMBRETES.SEM_HORARIO, motivo: 'sem horário' }, T_LEM, '');
+      afirmarIgual(`${t2.situacao}|${t2.proximaTentativa - T_LEM}`, 'PENDENTE|120000', '2ª');
+      afirmarIgual(itemDepoisDoEnvio(t2, { resultado: RESULTADOS_AZ.TRANSITORIO, motivo: 'x' }, T_LEM, '').situacao, 'RECUSADO', '3ª');
+      ['PERMANENTE', 'CPF_REPETIDO'].forEach((resultado) => afirmarIgual(
+        itemDepoisDoEnvio(itemFilaTeste(), { resultado, motivo: 'HTTP 422' }, T_LEM, '').situacao, 'RECUSADO', resultado,
+      ));
+    }],
+    ['Idempotência: a mesma por item em todas as tentativas; nova se o item for recriado', () => {
+      const chave = chaveIdempotenciaDoLembrete(itemFilaTeste());
+      afirmarIgual(chave, chaveIdempotenciaDoLembrete(itemFilaTeste({ tentativas: 2, situacao: 'PENDENTE' })), 'estável');
+      afirmarIgual(chave === chaveIdempotenciaDoLembrete(itemFilaTeste({ criadoEm: T_LEM })), false, 'recriado');
+      afirmarIgual(/^[A-Za-z0-9-]+$/.test(chave), true, 'só letras, números e hífen');
+    }],
+    ['Reconferência: o motivo vem da situação atual do caso', () => {
+      const S = SITUACOES_CASO;
+      afirmarIgual([S.AGENDADO, S.ENCERRADO, S.DECLARACAO, S.CONCLUIDO].map((situacao) => motivoSemPendencia({ situacao })).join(),
+        'agendou,caso encerrado,reclassificado como declaração,caso concluído', 'motivos');
+      afirmarIgual(motivoSemPendencia(undefined), 'sem caso pendente', 'sem caso');
+    }],
+    ['Fechamento: dias a fechar (ontem, hoje depois das 12:00, no máximo 7 para trás) e resumo por empresa', () => {
+      const j = janelaDoDia(config, T_LEM);
+      afirmarIgual(diasParaFechar('', j, T_LEM).join(), '2027-01-04', 'primeira vez');
+      afirmarIgual(diasParaFechar('2027-01-04', j, T_LEM).join(), '', 'ontem fechado, antes do fim');
+      afirmarIgual(diasParaFechar('2027-01-04', j, j.fim).join(), DIA_LEM, '12:00 em ponto');
+      afirmarIgual(diasParaFechar(DIA_LEM, j, j.fim + HORA_MS).join(), '', 'hoje já fechado');
+      afirmarIgual(diasParaFechar('2026-12-01', j, T_LEM).join(), '2026-12-29,2026-12-30,2026-12-31,2027-01-01,2027-01-02,2027-01-03,2027-01-04', '7 dias');
+      const r = resumoDoDia([
+        itemFilaTeste({ situacao: 'ENVIADO' }), itemFilaTeste({ situacao: 'RECUSADO' }), itemFilaTeste({ situacao: 'NAO_ENVIADO' }),
+        itemFilaTeste({ situacao: 'DESCARTADO', empresa: 'empresa-b' }),
+      ]);
+      afirmarIgual(JSON.stringify(r['empresa-a']), '{"enviados":1,"recusados":1,"naoEnviados":1,"descartados":0,"abertos":0}', 'empresa-a');
+      afirmarIgual(/^Lembretes de 05\/01\/2027: 1 enviado\(s\), 1 recusado\(s\)/.test(textoDoResumo(DIA_LEM, r['empresa-a'])), true, 'texto');
+    }],
+    ['Simulação: a ordem do plano, a situação na fila e os de fora com o motivo, sem CPF inteiro', () => {
+      const plano = planejarLembretes({
+        config,
+        pendentes: [casoPendenteTeste('k1', 'c1', 'empresa-a', T_LEM - (2 * 24 * HORA_MS)), casoPendenteTeste('k5', 'c5', 'empresa-a', T_LEM - HORA_MS)],
+        agendamentos: [],
+        colaboradores: [registroTeste({ id: 'c1' }), registroTeste({ id: 'c5', linha: 3, cpf: '11122233396' })],
+        agora: T_LEM,
+      });
+      const linhas = linhasDaSimulacao(config, plano, [itemFilaTeste({ situacao: 'ENVIADO' })], T_LEM).join('\n');
+      afirmarIgual(linhas.includes(`1. Marina Alves · empresa-a · CPF ${mascararCpf(CPFS_TESTE.COLAB)} · pendente desde`) && /serviço 1945 a partir de 09:00 · na fila: ENVIADO/.test(linhas), true, 'recebe');
+      afirmarIgual(/Ficam de fora \(1\)[\s\S]*ficou pendente hoje/.test(linhas), true, 'de fora');
+      afirmarIgual(linhas.includes(CPFS_TESTE.COLAB), false, 'CPF mascarado');
+      afirmarIgual(/pausados/.test(linhasDaSimulacao({ ...config, pausas: { ...config.pausas, lembretes: true } }, plano, [], T_LEM).join()), true, 'pausa');
+    }],
+    ['Verificação: gatilho parado, fila que não cabe e dias anteriores sem fechamento', () => {
+      const s = (linhas) => linhas.map(([simbolo]) => simbolo).join('');
+      afirmarIgual(s(linhasDosLembretes(config, [], T_LEM - MIN_MS, T_LEM)), '✅✅✅✅', 'tudo certo');
+      afirmarIgual(linhasDosLembretes(config, [], T_LEM - (10 * MIN_MS), T_LEM)[2][0], '⚠️', 'gatilho parado');
+      afirmarIgual(linhasDosLembretes(config, [], null, T_LEM)[2][0], '⚠️', 'nunca rodou');
+      const muitos = Array.from({ length: 361 }, (_, i) => itemFilaTeste({ chave: `x${i}`, situacao: 'PENDENTE' }));
+      afirmarIgual(linhasDosLembretes(config, muitos, T_LEM, T_LEM)[3][0], '⚠️', 'não cabe');
+      const antigo = itemFilaTeste({ dia: '2027-01-04', situacao: 'PENDENTE' });
+      afirmarIgual(linhasDosLembretes(config, [antigo], T_LEM, T_LEM)[4][0], '⚠️', 'dia anterior');
+    }],
+  ]);
+};
+
 /* ───────────────────────── Entrada ───────────────────────── */
 
 /**
@@ -1671,7 +1917,7 @@ const executarTestes = () => {
     ...testesAuth(), ...testesColaboradoresIndice(), ...testesLogClienteIncremento1(),
     ...testesUnidades(), ...testesCadastroRegras(), ...testesImportacao(), ...testesCadastroManual(),
     ...testesCasos(), ...testesAgendaColaborador(), ...testesEnvio(), ...testesReconciliacao(), ...testesConfigIncremento3(),
-    ...testesSuporteEHttpColaborador(),
+    ...testesSuporteEHttpColaborador(), ...testesAlertas(), ...testesPlanoLembretes(), ...testesFilaLembretes(),
   ];
   const falhas = resultados.filter((r) => !r.ok);
   return { resultados, falhas, resumo: `${resultados.length - falhas.length}/${resultados.length} testes passaram` };

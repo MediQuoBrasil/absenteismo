@@ -2,9 +2,9 @@
 
 Webapp de gestão de absenteísmo: o colaborador envia o atestado e agenda uma consulta de acompanhamento com a médica do trabalho; a médica emite um parecer; o RH/DP acompanha. Backend em Google Apps Script (planilhas e Drive), frontend estático na Vercel.
 
-**Versão:** backend `0.4.0` (`apps-script/84_Versao.gs`) · frontend `0.4.0` (`assets/js/config/app.js`). As duas mudam juntas a cada entrega.
+**Versão:** backend `0.5.0` (`apps-script/84_Versao.gs`) · frontend `0.5.0` (`assets/js/config/app.js`). As duas mudam juntas a cada entrega.
 
-**Estado:** Incremento 3: envio do atestado pelo colaborador (PDF ou link, sem perguntar tipo nem plataforma), agendamento da consulta de acompanhamento na agenda da médica (AgendaZap), meus agendamentos (remarcar e cancelar), aviso da hora da consulta, histórico, reconciliação com o AgendaZap a cada 10 min e `rastrearCaso` no editor. Incremento 2: cadastro de colaboradores por planilha (.xlsx ou .csv, com conferência antes de gravar) e manual, lista de colaboradores com editar e inativar, unidades por empresa e avisos de cadastro (gravados na aba Avisos). Incremento 1: configuração (empresas, temas, acessos), login das quatro frentes (colaborador e RH no endereço da empresa, médica em `/saude/`, admin em `/admin/`), código de acesso, bloqueio por escopo e desbloqueio, sessões por papel, aparência da empresa e encerramento de sessões. Sobre a fundação do Incremento 0 (logs em camadas, `log.cliente`, versão, instalação, verificação, testes, menu, pausas, `/teste/` e diagnóstico das integrações). Lembretes, leitura do atestado e painéis chegam nos próximos incrementos.
+**Estado:** Incremento 4: lembretes diários por WhatsApp (AgendaZap) a quem enviou atestado e não agendou, das 09:00 às 12:00, um por pessoa por dia, com resumo diário ao RH e ao admin e `simularLembretesDeHoje` no editor. Incremento 3: envio do atestado pelo colaborador (PDF ou link, sem perguntar tipo nem plataforma), agendamento da consulta de acompanhamento na agenda da médica (AgendaZap), meus agendamentos (remarcar e cancelar), aviso da hora da consulta, histórico, reconciliação com o AgendaZap a cada 10 min e `rastrearCaso` no editor. Incremento 2: cadastro de colaboradores por planilha (.xlsx ou .csv, com conferência antes de gravar) e manual, lista de colaboradores com editar e inativar, unidades por empresa e avisos de cadastro (gravados na aba Avisos). Incremento 1: configuração (empresas, temas, acessos), login das quatro frentes (colaborador e RH no endereço da empresa, médica em `/saude/`, admin em `/admin/`), código de acesso, bloqueio por escopo e desbloqueio, sessões por papel, aparência da empresa e encerramento de sessões. Sobre a fundação do Incremento 0 (logs em camadas, `log.cliente`, versão, instalação, verificação, testes, menu, pausas, `/teste/` e diagnóstico das integrações). Leitura do atestado e painéis chegam nos próximos incrementos.
 
 - Como configurar: [`CONFIGURACAO.md`](CONFIGURACAO.md)
 - Como testar: [`TESTE.md`](TESTE.md)
@@ -46,11 +46,11 @@ apps-script/            Backend: arquivos .gs colados no projeto vinculado à pl
 | 20–21 Cadastro | 20_Colaboradores (índice do login, regras, lista, cadastro manual e inativação), 21_Importacao (planilha: conferir e gravar) |
 | 30–35 Casos | 30_Casos (modelo e transições puras), 31_Envio (PDF e link), 35_Plataformas (reconhecimento de links e aba Plataformas) |
 | 40–41 Arquivos | 40_Drive (pastas por empresa e ano, `_orfaos`) |
-| 50–54 Agenda | 51_AgendaZap, 53_Agenda (agenda e tela do colaborador), 54_Reconciliacao |
+| 50–54 Agenda | 50_Fila (fila de lembretes), 51_AgendaZap, 52_Lembretes (aba Alertas, plano do dia, envio e fechamento), 53_Agenda (agenda e tela do colaborador), 54_Reconciliacao |
 | 60–62 Painéis | 60_Avisos (só a gravação; a lista e "Marcar como resolvido" chegam com o painel) |
 | 70–72 Logs | 70_LogNegocio, 71_LogTecnico, 72_LogCliente |
 | 80–84 Operação | 80_Gatilhos, 81_Menu, 82_Instalacao, 83_Verificacao, 84_Versao |
-| 90–94 Testes e suporte | 90_Testes, 91_TestesIntegracao, 92_Suporte (`rastrearCaso`), 93_Diagnostico, 94_Cid11 |
+| 90–94 Testes e suporte | 90_Testes, 91_TestesIntegracao, 92_Suporte (`rastrearCaso`, `simularLembretesDeHoje`), 93_Diagnostico, 94_Cid11 |
 
 O navegador chama o Web App direto (sem funções nem segredos na Vercel). Toda leitura e escrita das regras de negócio passa por `09_Escopo.gs`, que exige o escopo (uma empresa ou todas) vindo da sessão no servidor.
 
@@ -87,6 +87,17 @@ O navegador chama o Web App direto (sem funções nem segredos na Vercel). Toda 
 - A API do colaborador nunca devolve ID de arquivo, CID, dias, dados lidos ou parecer: só a situação, a consulta e o histórico.
 - **Reconciliação** (`gatilhoReconciliacao`, a cada 10 min): cancelado no AgendaZap → volta a "falta agendar"; remarcado por fora → adota o novo horário (ambíguo → aviso ao admin); agendamento desconhecido de quem espera agendamento → adotado; feito por fora sem correspondência → aviso ao admin; cancelamento que falhou → repetido.
 
+### Lembretes de quem não agendou
+
+- **Quem recebe:** todo colaborador ativo com atestado em "falta agendar" desde **antes de hoje** (o lembrete começa no dia seguinte ao envio, ao cancelamento ou à falta) e se repete todo dia, inclusive fim de semana e feriado, até agendar.
+- **Como:** um agendamento no serviço de lembrete **da empresa da pessoa** (aba **Alertas**), com nome, telefone e CPF dela; o WhatsApp sai do próprio AgendaZap, com o texto e o endereço daquele serviço. Reserva o primeiro horário livre a partir de agora; horário recusado → o seguinte.
+- **Quando:** `gatilhoLembretes`, a cada minuto. Fila das 09:00 às 12:00 (`lembrete.inicio`, `lembrete.fim`; a aba Alertas pode atrasar o início por empresa), 2 por minuto com 30 s entre envios, quem espera há mais tempo primeiro. Um por pessoa por dia, mesmo com reprocessamento (chave `{dia}|{colaborador}|COLABORADOR` na aba Fila e `Idempotency-Key` no AgendaZap).
+- **Antes de cada envio** o sistema reconfere: pausa, ainda pendente (quem agendou sai da fila), colaborador ativo, alerta ativo, telefone (no modo teste, só os da lista).
+- **Recusa do AgendaZap:** registro em Integracoes e Falhas com o retorno da API, aviso ao RH e ao admin; nova tentativa só no dia seguinte. Nunca outro CPF.
+- **Depois das 12:00** nada sai: o que sobrou vira "não enviado", sem compensação, e cada empresa com lembrete no dia ganha o **resumo** (aviso ao RH e ao admin). Fila maior que as vagas até 12:00: aviso ao admin; saem primeiro os que esperam há mais tempo.
+- **Pausa** (`pausa.lembretes`, também pelo menu): vale na hora, inclusive entre dois envios da mesma execução.
+- **`simularLembretesDeHoje`** (editor): quem receberia hoje, em que ordem, e quem fica de fora e por quê, com a situação na fila. Usa o mesmo plano da fila: bate com o que sai.
+
 ### Logs
 
 Todas as camadas se ligam pelo **ID de correlação**, gerado no navegador a cada ação. Toda mensagem de erro mostra os 8 primeiros caracteres dele.
@@ -122,7 +133,9 @@ Nada aqui importa ou referencia o `nf-mediquo` em tempo de execução: o código
 | `apps-script/12_Bloqueio.gs` | `apps-script/12_Bloqueio.gs` | chave CPF + escopo (colaborador/equipe), aba pela camada de escopo, ID opaco no desbloqueio |
 | `apps-script/13_Sessao.gs` | `apps-script/13_Sessao.gs` | sessão na planilha (hash do token) + cache + marca de encerrada, duração por papel, encerramento por empresa ou pessoa |
 | `apps-script/40_Drive.gs` | `apps-script/40_Drive.gs` | pastas por empresa e ano no lugar das de ciclo, nome do arquivo pelo ID do caso, IDs de pasta em cache, base64 conferido como PDF |
+| `apps-script/50_Fila.gs` | `apps-script/50_Fila.gs` | chave por dia, pessoa e destinatário; ordem por "pendente desde"; situações `RECUSADO` e `NAO_ENVIADO`; leitura só do dia |
 | `apps-script/51_AgendaZap.gs` | `apps-script/51_AgendaZap.gs` | PATCH, novas tentativas, formulário por serviço, sem `cpfFicticio`; tempo e tentativas na resposta (Incremento 3) |
+| `apps-script/52_Lembretes.gs` | `apps-script/52_Rodadas.gs` | quem recebe é quem está pendente desde antes de hoje; serviço e atendente da aba Alertas, por empresa; CPF do próprio colaborador; fechamento do dia com resumo |
 | `apps-script/70_LogNegocio.gs` | `apps-script/70_LogNegocio.gs` | abas Eventos, Integracoes e Falhas numa planilha por ano |
 | `apps-script/71_LogTecnico.gs` | `apps-script/71_LogTecnico.gs` | nada |
 | `apps-script/80_Gatilhos.gs` | `apps-script/80_Gatilhos.gs` | lista única de gatilhos e sincronização |

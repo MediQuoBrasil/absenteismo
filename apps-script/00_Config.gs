@@ -6,8 +6,9 @@
  *
  * Fonte: a planilha de configuração que hospeda este script. Validadas: `Parametros`, `Empresas`
  * (códigos de endereço, nome, aparência e tema), `Temas` e `Acessos` (Incremento 1), `Unidades`
- * (Incremento 2) e, no Incremento 3, serviço e atendente da consulta de cada empresa, `Textos` e
- * `Plataformas`; as demais abas ganham validação nos incrementos que as usam. Erro em Parametros ou nos códigos de endereço para
+ * (Incremento 2), no Incremento 3, serviço e atendente da consulta de cada empresa, `Textos` e
+ * `Plataformas` e, no Incremento 4, `Alertas` (lembretes); as demais abas ganham validação nos
+ * incrementos que as usam. Erro em Parametros ou nos códigos de endereço para
  * a operação (ConfigError). Tema, acesso ou unidade inválidos não param: a linha fica de fora (ou
  * vale MediQuo) e vira aviso em `config.avisos`, mostrado na verificação e na tela do admin.
  *
@@ -158,6 +159,7 @@ const normalizarCodigoEndereco = (valor) => normalizarEspacos(valor).toLowerCase
  * @property {Record<string, UnidadeConfig[]>} unidades  ID da empresa → unidades válidas.
  * @property {Record<string, string>} textos             Chave → texto ao colaborador (aba Textos).
  * @property {Plataforma[]} plataformas                  Linhas válidas da aba Plataformas.
+ * @property {AlertaConfig[]} alertas                    Linhas válidas da aba Alertas (lembretes, 7.5).
  * @property {string[]} avisos                           Linhas ignoradas ou que valem MediQuo, sem dado pessoal.
  */
 
@@ -171,6 +173,7 @@ const normalizarCodigoEndereco = (valor) => normalizarEspacos(valor).toLowerCase
  * @property {Array<Array<string>>} [unidades]  Linhas da aba Unidades (4 colunas).
  * @property {Array<Array<string>>} [textos]    Linhas da aba Textos (2 colunas). Ausente = textos padrão.
  * @property {Array<Array<string>>} [plataformas] Linhas da aba Plataformas (8 colunas). Ausente = plataformas padrão.
+ * @property {Array<Array<string>>} [alertas]   Linhas da aba Alertas (7 colunas). Ausente = nenhum alerta.
  */
 
 /* ───────────────────────── Leitores de valor (puros) ───────────────────────── */
@@ -394,6 +397,7 @@ const validarConfig = (bruta) => {
   const { unidades, avisos: avisosUnidades } = lerUnidadesConfig(bruta.unidades || [], empresas);
   const { textos, avisos: avisosTextos } = lerTextosConfig(bruta.textos);
   const { plataformas, avisos: avisosPlataformas } = lerPlataformasConfig(bruta.plataformas);
+  const { alertas, avisos: avisosAlertas } = lerAlertasConfig(bruta.alertas, empresas, lembrete.fim);
   return {
     planilhas: {
       estadoId: lerIdDriveConfig(p, C.estadoId),
@@ -424,9 +428,10 @@ const validarConfig = (bruta) => {
     unidades,
     textos,
     plataformas,
+    alertas,
     avisos: [
       ...avisosTemas, ...avisosEmpresas, ...avisosAcessos, ...avisosUnidades, ...avisosDaAgenda(empresas, enderecos),
-      ...avisosTextos, ...avisosPlataformas,
+      ...avisosTextos, ...avisosPlataformas, ...avisosAlertas, ...avisosDosLembretes(empresas, enderecos, alertas),
     ],
   };
 };
@@ -491,6 +496,7 @@ const lerConfigDasPlanilhas = () => {
     unidades: lerCorpoAbaConfig(ss, ABAS_CONFIG.UNIDADES),
     textos: lerCorpoAbaConfig(ss, ABAS_CONFIG.TEXTOS),
     plataformas: lerCorpoAbaConfig(ss, ABAS_CONFIG.PLATAFORMAS),
+    alertas: lerCorpoAbaConfig(ss, ABAS_CONFIG.ALERTAS),
   });
   const ids = idsDoModo(config);
   abrirPlanilhaConfigurada(ids.estadoId, 'planilha de Estado do modo atual');

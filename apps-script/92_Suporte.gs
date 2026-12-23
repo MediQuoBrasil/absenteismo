@@ -6,9 +6,14 @@
  * `rastrearCaso`: pelo CPF do colaborador ou pelo código curto de um erro (os 8 caracteres que a tela
  * mostra), monta a linha do tempo a partir do Estado e dos logs: casos e situação, histórico,
  * agendamentos, sessões, eventos, integrações e falhas. Só leitura. Sem CID nem dado lido do atestado
- * (essas colunas nunca são impressas). `simularLembretesDeHoje` chega com os lembretes (Incremento 4).
+ * (essas colunas nunca são impressas).
  *
- * Como usar: preencha UM dos dois campos de RASTREAR abaixo, salve, selecione `rastrearCaso` e Executar.
+ * `simularLembretesDeHoje` (Incremento 4): quem receberia lembrete hoje, em que ordem, e quem fica de
+ * fora e por quê, com a situação de cada um na fila de hoje. Usa o mesmo plano da montagem da fila
+ * (`planejarLembretes`), então bate com o que sai. Não envia nada nem grava na fila.
+ *
+ * Como usar: preencha UM dos dois campos de RASTREAR abaixo, salve, selecione `rastrearCaso` e
+ * Executar. Para a simulação, selecione `simularLembretesDeHoje` e Executar (sem parâmetros).
  */
 
 /**
@@ -222,6 +227,30 @@ const rastrear = (parametros, agora) => {
  */
 function rastrearCaso() {
   const linhas = rastrear(RASTREAR, Date.now());
+  linhas.forEach((linha) => console.log(linha));
+  return linhas;
+}
+
+/**
+ * Quem recebe lembrete hoje, em que ordem, e quem fica de fora e por quê. Não envia nada.
+ * Selecione no editor e clique em Executar.
+ * @returns {string[]}
+ */
+function simularLembretesDeHoje() {
+  const agora = Date.now();
+  const config = obterConfig();
+  const { linhas, plano } = simularLembretes(config, agora);
+  registrarEvento(config, {
+    cid: Utilities.getUuid().toLowerCase(),
+    instante: agora,
+    empresa: '',
+    papel: 'EDITOR',
+    quem: Session.getEffectiveUser().getEmail(),
+    cpfQuem: '',
+    evento: 'Suporte: simularLembretesDeHoje',
+    resultado: `${plano.recebem.length} recebem, ${plano.deFora.length} de fora`,
+    detalhe: plano.dia,
+  });
   linhas.forEach((linha) => console.log(linha));
   return linhas;
 }
