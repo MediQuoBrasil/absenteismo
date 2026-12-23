@@ -4,7 +4,8 @@
  * Origem: nf-mediquo/assets/js/core/file-guard.js. Mudou: limite de `config/app.js` (o mesmo do
  * servidor), extensão `.pdf` ou tipo `application/pdf` (no celular o nome pode vir sem extensão) e
  * base64 em blocos, para mandar no corpo da requisição. O servidor confere tudo de novo
- * (40_Drive.gs): o navegador só evita mandar 5 MB à toa.
+ * (40_Drive.gs): o navegador só evita mandar 5 MB à toa. Incremento 5: devolve também os bytes,
+ * para a leitura do atestado.
  *
  * A decisão usa a assinatura binária `%PDF-` no começo do arquivo (extensão e tipo são do navegador
  * e não são confiáveis).
@@ -61,9 +62,10 @@ export const bytesParaBase64 = (bytes) => {
 };
 
 /**
- * Lê o arquivo, confirma que é PDF de verdade e devolve o base64.
+ * Lê o arquivo, confirma que é PDF de verdade e devolve o base64 e os bytes (Incremento 5: a leitura
+ * do atestado usa os mesmos bytes, sem ler o arquivo de novo).
  * @param {File} arquivo
- * @returns {Promise<{base64: string, bytes: number}>}
+ * @returns {Promise<{base64: string, bytes: number, conteudo: Uint8Array}>}
  * @throws {AppError} INVALID_FILE | FILE_TOO_LARGE.
  */
 export const lerPdfParaEnvio = async (arquivo) => {
@@ -71,5 +73,5 @@ export const lerPdfParaEnvio = async (arquivo) => {
   if (erro) throw erro;
   const bytes = new Uint8Array(await arquivo.arrayBuffer());
   if (!temAssinaturaPdf(bytes)) throw new AppError(ERROR_CODES.INVALID_FILE, 'assinatura %PDF- ausente');
-  return { base64: bytesParaBase64(bytes), bytes: bytes.length };
+  return { base64: bytesParaBase64(bytes), bytes: bytes.length, conteudo: bytes };
 };

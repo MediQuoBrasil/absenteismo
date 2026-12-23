@@ -6,7 +6,8 @@
  * na lista (ou repetidos). Todo gatilho deixa um resumo por execução no log técnico, mesmo sem nada
  * a fazer (prompt, seção 11). Incremento 3: reconciliação com o AgendaZap a cada 10 min
  * (`gatilhoReconciliacao`, em 54_Reconciliacao.gs). Incremento 4: lembretes de minuto em minuto
- * (`gatilhoLembretes`, em 52_Lembretes.gs).
+ * (`gatilhoLembretes`, em 52_Lembretes.gs). Incremento 5: novas tentativas da validação na plataforma
+ * a cada 10 min (`gatilhoAutenticidade`, em 33_Autenticidade.gs).
  *
  * Os handlers são `function` porque o runtime os procura pelo nome.
  */
@@ -25,6 +26,7 @@ const GATILHOS_ESPERADOS = Object.freeze([
   Object.freeze({ handler: 'gatilhoDiario', tipo: 'diario', hora: 0 }),
   Object.freeze({ handler: 'gatilhoReconciliacao', tipo: 'minutos', minutos: 10 }),
   Object.freeze({ handler: 'gatilhoLembretes', tipo: 'minutos', minutos: 1 }),
+  Object.freeze({ handler: 'gatilhoAutenticidade', tipo: 'minutos', minutos: 10 }),
 ]);
 
 /**

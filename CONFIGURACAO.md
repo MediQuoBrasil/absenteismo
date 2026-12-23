@@ -16,24 +16,27 @@ Passo a passo para quem não programa. Tudo se faz pelo navegador: editor do App
 3. Volte ao **Editor** (`< >`). Cole o conteúdo de `apps-script/appsscript.json` no arquivo `appsscript.json`.
 4. Crie um arquivo de script (**+ → Script**) para cada `.gs` da pasta `apps-script/`, **com o mesmo nome** (sem o `.gs`; o editor acrescenta) e **nesta ordem**, colando o conteúdo de cada um. Apague o `Código.gs` que vem vazio.
 
-| Arquivo | Incremento 0 | Incremento 1 | Incremento 2 | Incremento 3 | Incremento 4 |
-|---|---|---|---|---|---|
-| 00_Config, 01_Cache, 02_Lock, 03_Http, 04_Erros, 05_Texto, 06_Cripto, 07_ModoTeste, 08_Estado, 09_Escopo | novos | alterados: 00, 03, 04, 05, 09 | alterados: 00, 03, 04 | alterados: 00, 03, 04, 05, 09 | alterado: 00 |
-| 10_Acessos, 11_Auth, 12_Bloqueio, 13_Sessao, 14_Empresas | — | **novos** | alterados: 10, 11, 14 | alterados: 11, 14 | — |
-| 20_Colaboradores | — | **novo** | alterado | — | — |
-| 21_Importacao | — | — | **novo** | — | — |
-| 30_Casos, 31_Envio | — | — | — | **novos** | — |
-| 35_Plataformas | novo | — | — | alterado | — |
-| 40_Drive | — | — | — | **novo** | — |
-| 50_Fila, 52_Lembretes | — | — | — | — | **novos** |
-| 51_AgendaZap | novo | — | — | alterado | — |
-| 53_Agenda, 54_Reconciliacao | — | — | — | **novos** | — |
-| 60_Avisos | — | — | **novo** | alterado | alterado |
-| 70_LogNegocio, 71_LogTecnico, 72_LogCliente | novos | alterado: 72 | — | — | — |
-| 80_Gatilhos, 81_Menu, 82_Instalacao, 83_Verificacao, 84_Versao | novos | alterados: todos | alterados: 83, 84 | alterados: todos | alterados: 80, 82, 83, 84 |
-| 90_Testes, 91_TestesIntegracao, 92_Suporte, 93_Diagnostico, 94_Cid11 | novos (menos 92) | alterado: 90 | alterado: 90 | **novo: 92**; alterado: 90 | alterados: 90, 92 |
+| Arquivo | Incremento 0 | Incremento 1 | Incremento 2 | Incremento 3 | Incremento 4 | Incremento 5 |
+|---|---|---|---|---|---|---|
+| 00_Config, 01_Cache, 02_Lock, 03_Http, 04_Erros, 05_Texto, 06_Cripto, 07_ModoTeste, 08_Estado, 09_Escopo | novos | alterados: 00, 03, 04, 05, 09 | alterados: 00, 03, 04 | alterados: 00, 03, 04, 05, 09 | alterado: 00 | alterados: 00, 03 |
+| 10_Acessos, 11_Auth, 12_Bloqueio, 13_Sessao, 14_Empresas | — | **novos** | alterados: 10, 11, 14 | alterados: 11, 14 | — | — |
+| 20_Colaboradores | — | **novo** | alterado | — | — | — |
+| 21_Importacao | — | — | **novo** | — | — | — |
+| 30_Casos, 31_Envio | — | — | — | **novos** | — | alterado: 31 |
+| 32_Leitura, 33_Autenticidade, 34_MedicosMediQuo | — | — | — | — | — | **novos** |
+| 35_Plataformas | novo | — | — | alterado | — | — |
+| 36_RegrasAtestado (gerado, não edite) | — | — | — | — | — | **novo** |
+| 40_Drive | — | — | — | **novo** | — | — |
+| 50_Fila, 52_Lembretes | — | — | — | — | **novos** | — |
+| 51_AgendaZap | novo | — | — | alterado | — | — |
+| 53_Agenda, 54_Reconciliacao | — | — | — | **novos** | — | — |
+| 60_Avisos | — | — | **novo** | alterado | alterado | — |
+| 70_LogNegocio, 71_LogTecnico, 72_LogCliente | novos | alterado: 72 | — | — | — | — |
+| 80_Gatilhos, 81_Menu, 82_Instalacao, 83_Verificacao, 84_Versao | novos | alterados: todos | alterados: 83, 84 | alterados: todos | alterados: 80, 82, 83, 84 | alterados: 80, 83, 84 |
+| 90_Testes, 91_TestesIntegracao, 92_Suporte, 93_Diagnostico, 94_Cid11 | novos (menos 92) | alterado: 90 | alterado: 90 | **novo: 92**; alterado: 90 | alterados: 90, 92 | alterados: 90, 92 |
+| 95_TestesLeitura | — | — | — | — | — | **novo** |
 
-São **40 arquivos `.gs`**. Num incremento, crie só os novos e substitua o conteúdo inteiro dos alterados. Se faltar algum, o `verificarSistema` aponta qual.
+São **45 arquivos `.gs`**. Num incremento, crie só os novos e substitua o conteúdo inteiro dos alterados. Se faltar algum, o `verificarSistema` aponta qual.
 
 ## 3. Propriedades do script (segredos)
 
@@ -51,7 +54,7 @@ São **40 arquivos `.gs`**. Num incremento, crie só os novos e substitua o cont
 2. O **Registro de execução** mostra o que foi criado:
    - na planilha de configuração, as abas **Parametros, Empresas, Temas, Unidades, Acessos, LinhaBase, Médicos MediQuo, Plataformas, Textos e Alertas**;
    - na mesma pasta, as pastas **Absenteísmo** e **[TESTE] Absenteísmo**, com as planilhas **Absenteísmo · Estado**, **[TESTE] Absenteísmo · Estado** e as de logs do ano (**Absenteísmo · Logs 2026**…);
-   - os gatilhos `aoMudarConfiguracao`, `gatilhoDiario`, `gatilhoReconciliacao` (a cada 10 min, desde o Incremento 3) e `gatilhoLembretes` (a cada minuto, desde o Incremento 4).
+   - os gatilhos `aoMudarConfiguracao`, `gatilhoDiario`, `gatilhoReconciliacao` (a cada 10 min, desde o Incremento 3), `gatilhoLembretes` (a cada minuto, desde o Incremento 4) e `gatilhoAutenticidade` (a cada 10 min, desde o Incremento 5: novas tentativas da validação na plataforma; sem nada pendente, dura milissegundos).
 3. Recarregue a planilha (F5): aparece o menu **Absenteísmo**.
 
 `instalarSistema` pode ser rodada quantas vezes quiser: só cria o que falta e nunca muda um valor que já existe.
@@ -174,6 +177,12 @@ A instalação cria as linhas da Mevo e da Memed. Desde o Incremento 3 a aba é 
 | Endereço de validação | `https://…/{token}` ou vazio |
 | Forma de validação, Ativa | como estão; `ativa` = `sim`/`nao` |
 
+**Validação na plataforma (Incremento 5).** Com a forma `validador-iti`, o servidor consulta o endereço de validação pelo token e pelo código de acesso impressos no PDF e baixa o arquivo assinado que a plataforma devolve, para comparar com o enviado. Esse arquivo só é baixado se estiver num dos **Domínios aceitos** da linha ou no domínio do próprio endereço de validação. Se o diagnóstico ou um caso mostrar "arquivo da validação em domínio não cadastrado ({domínio})", confira se o domínio é mesmo da plataforma e, se for, acrescente-o em **Domínios aceitos** (com `;`) e rode **Recarregar configuração**.
+
+### Médicos MediQuo (aba Médicos MediQuo)
+
+Lida desde o Incremento 5, para a coluna **"Emitido por médico da MediQuo?"** (mostra ao cliente que os atestados avaliados não são emitidos pela MediQuo). Uma linha por médico que atende pela MediQuo: **A** nome completo, **B** CRM, com ou sem UF e pontuação (`123456`, `CRM-SP 123.456`, `123456/SP`). Linha sem nome ou sem número no CRM fica de fora, com ⚠️ no **Verificar sistema**. Quando o documento traz o CRM, a comparação é pelo CRM (e pela UF, se as duas pontas tiverem); sem CRM (como na Memed), pelo nome completo. A lista nunca vai para o navegador, e uma mudança na aba vale depois de **Recarregar configuração** (ou sozinha, pelo gatilho da planilha).
+
 ### AgendaZap (conferir uma vez)
 
 - Os serviços de consulta de cada empresa com a agenda real da médica. Se a mensagem do WhatsApp de consulta trouxer link para alterar ou cancelar, o ideal é tirá-lo: quem usa o link muda a consulta por fora (a reconciliação acompanha, mas com até 10 min de atraso). Se o AgendaZap permitir, tire também os serviços de consulta da página pública de agendamento.
@@ -263,6 +272,9 @@ Registrados aqui para que fiquem visíveis a quem opera o sistema.
 - **Desempenho acima de tudo (D3):** a sessão não reconfere o cadastro a cada chamada; sair, inativar, mudar papel ou empresa e "Encerrar sessões" revogam na hora.
 - **Cache com dado de saúde (D5):** as listas do painel ficam no cache do servidor (comprimidas, por até 6 h, por empresa), sempre atrás da checagem de papel e empresa.
 - **CPF em texto claro nos logs:** como no Portal de NF. A planilha de logs é compartilhada só com o admin.
-- **Envio por link (Incremento 3):** o servidor grava o que a plataforma devolver no endereço oficial (PDF, página ou dados). Se a Memed devolver só a casca da página montada por JavaScript, o arquivo guardado não terá o texto do atestado: a leitura e a barreira de declaração por link chegam no Incremento 5, com base no diagnóstico das integrações (`TESTE.md`, 0.2). Enquanto isso, o caso segue com consulta e "leitura pendente", e o RH e a médica podem pedir o PDF.
+- **Envio por link (Incremento 3 e 5):** o servidor grava o que a plataforma devolver no endereço oficial (PDF, página ou dados) e, desde o Incremento 5, lê o texto da página ou dos dados com as mesmas regras do navegador; declaração lida com segurança é barrada. Se a Memed devolver só a casca da página montada por JavaScript (a confirmar pelo diagnóstico, `TESTE.md` 0.2), não há texto para ler: o caso segue com consulta e "leitura pendente", nunca é barrado, e o RH e a médica podem pedir o PDF. O mesmo vale para o PDF obtido pelo link da Mevo: a leitura fica para a médica.
+- **Leitura no celular do colaborador (Incremento 5):** o pdf.js (~1 MB) é baixado quando a tela de envio aparece; o Tesseract (~10 MB, guardado pelo navegador) só quando uma página não tem texto digital. Em 4G fraco, a leitura rápida pode não terminar em 2 s: o PDF segue sem indício, e a leitura completa continua enquanto a pessoa agenda. Se a aba fechar antes, o caso fica com "leitura pendente", para a médica. Os campos lidos no navegador são "informados pelo navegador": o servidor valida formato e faixa e nunca decide nada sozinho com eles.
+- **Autenticidade da Mevo sem diagnóstico registrado:** a validação pelo token segue o contrato publicado do validar.iti.gov.br (`TESTE.md`, 5.4). Se a Mevo responder diferente, o resultado fica `NAO_CONFERIDO` com o motivo (nunca `DIVERGENTE` por resposta fora do formato), e a médica confere. A comparação do SHA-256 parte do princípio de que a plataforma devolve o mesmo arquivo assinado; o diagnóstico confirma.
+- **Código de acesso da Mevo no cache:** quando a plataforma está fora do ar, as chaves (token e código de acesso) ficam até 6 h no cache do script, para as novas tentativas; nunca na planilha nem em log.
 - **Cota de gatilhos (Incremento 4):** `gatilhoLembretes` roda a cada minuto. Fora das 09:00–12:00, ou sem nada a enviar, cada execução dura menos de um segundo; com lembretes, uma execução espera os 30 s entre os dois envios do minuto. Uma conta Google comum tem 90 min de gatilho por dia (Google Workspace: 6 h): até cerca de 150 lembretes por dia ficam abaixo desse limite numa conta comum. A conta própria do produto (passo 1) não divide a cota com o Portal de NF.
 - **Endereços legíveis (D28):** decidido em 22/12/2026. Os códigos de endereço são palavras (`/colaborador`, `/rh`), não sequências aleatórias. Quem digitar um endereço comum vê a logo e as cores da empresa dona dele, e pode concluir que ela é cliente. O login continua exigindo CPF e nascimento de alguém daquela empresa, e nenhum dado aparece antes do login. Para voltar ao endereço difícil de adivinhar, basta trocar a célula por uma sequência aleatória de 16 ou mais caracteres.

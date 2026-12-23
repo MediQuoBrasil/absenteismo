@@ -94,10 +94,11 @@ const ligarTelaColaborador = (opcoes) => {
     aoEnviar: (r) => {
       agenda.esquecer();
       desenhar(r.estado);
-      mostrarStatus(r.mensagem ? `Atestado recebido. ${r.mensagem}` : '');
+      if (r.situacao === 'DECLARACAO') mostrarStatus(r.mensagem, 'nota-aviso', 'alerta');
+      else mostrarStatus(r.mensagem ? `Atestado recebido. ${r.mensagem}` : '');
     },
     aoDesatualizar: () => atualizar(),
-    tempo: (etapa, ms) => enviador.tempo(etapa, ms),
+    tempo: (etapa, ms, metodo) => enviador.tempo(etapa, Math.round(ms), metodo),
   });
   /* eslint-enable no-use-before-define */
 

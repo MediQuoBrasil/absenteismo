@@ -16,7 +16,7 @@
 const FUNCOES_DE_ENTRADA = Object.freeze([
   'doGet', 'doPost', 'onOpen', 'instalarSistema', 'atualizarSistema', 'verificarSistema', 'testarTudo',
   'testarIntegracoes', 'diagnosticarIntegracoes', 'aoMudarConfiguracao', 'gatilhoDiario', 'gatilhoReconciliacao',
-  'gatilhoLembretes', 'rastrearCaso', 'simularLembretesDeHoje',
+  'gatilhoLembretes', 'gatilhoAutenticidade', 'rastrearCaso', 'simularLembretesDeHoje',
   'menuAtualizarSistema', 'menuRecarregarConfiguracao', 'menuRodarTestes', 'menuVerificarSistema',
   'menuDiagnosticarIntegracoes', 'menuAlternarPausaLembretes', 'menuAlternarPausaReconciliacao',
   'menuDesbloquearCpf', 'menuEncerrarSessoes',
@@ -47,7 +47,11 @@ const SENTINELAS_DE_ARQUIVO = Object.freeze([
   ['21_Importacao', () => typeof classificarImportacao],
   ['30_Casos', () => typeof aplicarEvento],
   ['31_Envio', () => typeof acaoColabEnviarPdf],
+  ['32_Leitura', () => typeof acaoColabRegistrarLeitura],
+  ['33_Autenticidade', () => typeof combinarAutenticidade],
+  ['34_MedicosMediQuo', () => typeof lerMedicosConfig],
   ['35_Plataformas', () => typeof reconhecerLink],
+  ['36_RegrasAtestado', () => typeof REGRAS_ATESTADO],
   ['40_Drive', () => typeof salvarDocumentoDoCaso],
   ['50_Fila', () => typeof lerFilaDoDia],
   ['51_AgendaZap', () => typeof chamarAgendaZap],
@@ -68,6 +72,7 @@ const SENTINELAS_DE_ARQUIVO = Object.freeze([
   ['92_Suporte', () => typeof montarLinhaDoTempo],
   ['93_Diagnostico', () => typeof diagnosticarAgendaZap],
   ['94_Cid11', () => typeof chamarOms],
+  ['95_TestesLeitura', () => typeof testesIncremento5],
 ]);
 
 /**
@@ -199,6 +204,10 @@ const verificarSistemaComResultado = () => {
     cfg.avisos.forEach((aviso) => item('⚠️', aviso));
     linhasDosAcessos(cfg).forEach(([simbolo, texto]) => item(simbolo, texto));
     linhasDasUnidades(cfg).forEach(([simbolo, texto]) => item(simbolo, texto));
+    const medicos = (cfg.medicos || []).length;
+    item(medicos > 0 ? '✅' : '⚠️', medicos > 0 ? `Médicos MediQuo: ${medicos} na aba` : 'Aba Médicos MediQuo vazia: todo atestado sai "Não" ou "Não identificado"');
+    const tentativas = lerTentativasPendentes().length;
+    item(tentativas > 0 ? '⚠️' : '✅', `Validações na plataforma esperando nova tentativa: ${tentativas}`);
     const ultima = Number(props.getProperty(RECONCILIACAO.PROP_ULTIMA)) || null;
     linhasDaAgenda(cfg, ultima, Date.now()).forEach(([simbolo, texto]) => item(simbolo, texto));
 

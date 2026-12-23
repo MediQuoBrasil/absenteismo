@@ -63,7 +63,9 @@ const registrosDoCaso = (caso) => [{
   fonte: 'Caso',
   texto: `${caso.id} · ${caso.origem}${caso.plataforma ? ` (${caso.plataforma})` : ''} · situação atual ${caso.situacao}`
     + `${caso.agendamentoAtual ? ` · agendamento ${caso.agendamentoAtual}` : ''} · faltas ${caso.faltas} · cancelamentos ${caso.cancelamentos}`
-    + `${caso.conflitoEm ? ' · conflito de cadastro' : ''} · leitura ${caso.situacaoLeitura}`,
+    + `${caso.conflitoEm ? ' · conflito de cadastro' : ''} · leitura ${caso.situacaoLeitura}`
+    + `${caso.indicioTipo ? ` · indício ${caso.indicioTipo}` : ''}${caso.tipoServidor ? ` · lido pelo servidor: ${caso.tipoServidor}` : ''}`
+    + ` · autenticidade ${caso.autenticidade || '—'}${caso.motivoAutenticidade ? ` (${caso.motivoAutenticidade})` : ''}`,
 }];
 
 /**

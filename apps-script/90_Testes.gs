@@ -9,7 +9,8 @@
  * colaborador, reconciliação, configuração da agenda, suporte e as ações do colaborador no HTTP.
  * Incremento 4: aba Alertas, plano dos lembretes (quem recebe, ordem, quem fica de fora), fila (linha,
  * escala de envios, horário, resultado do envio, idempotência), fechamento do dia, simulação e
- * verificação.
+ * verificação. Incremento 5: leitura do atestado, tipo, autenticidade e Médicos MediQuo, em
+ * 95_TestesLeitura.gs (chamadas daqui).
  *
  * Como rodar: no editor, selecione `testarTudo` e clique em Executar. O registro mostra cada falha
  * e o resumo; se algo falhar, a execução termina com erro (vermelha em "Execuções").
@@ -593,7 +594,7 @@ const testesGatilhos = () => {
     ['Tudo certo: nada a fazer', () => {
       const p = planejarGatilhos([
         g('1', 'aoMudarConfiguracao', 'onChange', cfg), g('2', 'gatilhoDiario', 'tempo'), g('5', 'gatilhoReconciliacao', 'tempo'),
-        g('6', 'gatilhoLembretes', 'tempo'),
+        g('6', 'gatilhoLembretes', 'tempo'), g('7', 'gatilhoAutenticidade', 'tempo'),
       ], GATILHOS_ESPERADOS, cfg);
       afirmarIgual(p.criar.length + p.remover.length, 0, 'nada');
     }],
@@ -601,6 +602,7 @@ const testesGatilhos = () => {
       const p = planejarGatilhos([
         g('1', 'aoMudarConfiguracao', 'onChange', 'OUTRA'), g('2', 'gatilhoDiario', 'tempo'), g('3', 'gatilhoDiario', 'tempo'),
         g('4', 'funcaoAntiga', 'tempo'), g('5', 'gatilhoReconciliacao', 'tempo'), g('6', 'gatilhoLembretes', 'tempo'),
+        g('7', 'gatilhoAutenticidade', 'tempo'),
       ], GATILHOS_ESPERADOS, cfg);
       afirmarIgual(p.remover.sort().join(), '1,3,4', 'remover');
       afirmarIgual(p.criar.map((e) => e.handler).join(), 'aoMudarConfiguracao', 'recriar');
@@ -1918,6 +1920,7 @@ const executarTestes = () => {
     ...testesUnidades(), ...testesCadastroRegras(), ...testesImportacao(), ...testesCadastroManual(),
     ...testesCasos(), ...testesAgendaColaborador(), ...testesEnvio(), ...testesReconciliacao(), ...testesConfigIncremento3(),
     ...testesSuporteEHttpColaborador(), ...testesAlertas(), ...testesPlanoLembretes(), ...testesFilaLembretes(),
+    ...testesIncremento5(),
   ];
   const falhas = resultados.filter((r) => !r.ok);
   return { resultados, falhas, resumo: `${resultados.length - falhas.length}/${resultados.length} testes passaram` };

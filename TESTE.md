@@ -8,7 +8,8 @@ Cada incremento acrescenta casos às suítes e atualiza a contagem esperada abai
 | 1 · Configuração, acessos, temas, login, bloqueio e desbloqueio | ✅ 97/97 | ✅ 36/36 |
 | 2 · Cadastro por planilha e manual | ✅ 121/121 | ✅ 47/47 |
 | 3 · Envio do atestado e agendamento | ✅ 153/153 | ✅ 56/56 |
-| 4 · Lembretes | **✅ 171/171** | **✅ 56/56** (sem casos novos: os lembretes são só do servidor) |
+| 4 · Lembretes | ✅ 171/171 | ✅ 56/56 (sem casos novos: os lembretes são só do servidor) |
+| 5 · Leitura do atestado, tipo e autenticidade | **✅ 200/200** | **✅ 70/70** |
 
 ---
 
@@ -308,6 +309,52 @@ Só se tiver um segundo celular de teste em `teste.telefones`: um colaborador de
 
 1. Cancele a consulta de teste pela tela do colaborador (ela ocupa a agenda da médica).
 2. Avisos de teste: Situação `RESOLVIDO` na aba Avisos.
+3. `teste.ativo = nao` e **Recarregar configuração**, quando terminar.
+
+## Incremento 5 · Leitura do atestado, tipo e autenticidade
+
+Use o **modo teste** (`teste.ativo = sim`) e o colaborador de teste (o **seu** CPF e nascimento). Os documentos de teste são **fictícios**: os PDFs da pasta `assets/js/teste/pdfs/` do repositório (paciente "Marina Teste Alves", CPF 987.654.321-00, médico "PAULO FICTICIO RAMOS", CRM 123456/SP), baixados de `https://{endereço da Vercel}/assets/js/teste/pdfs/…`. Como o paciente fictício não é você, a autenticidade desses PDFs sai **DIVERGENTE** ("nome do paciente diferente do cadastro"): é o esperado e mostra a coerência funcionando.
+
+### 5.1 Atualizar
+
+| # | O que fazer | Esperado |
+|---|---|---|
+| 1 | Criar os **5 arquivos novos** (`32_Leitura`, `33_Autenticidade`, `34_MedicosMediQuo`, `36_RegrasAtestado`, `95_TestesLeitura`) e substituir o conteúdo dos **8 alterados** (`00_Config`, `03_Http`, `31_Envio`, `80_Gatilhos`, `83_Verificacao`, `84_Versao`, `90_Testes`, `92_Suporte`). O `36_RegrasAtestado` é gerado: cole como está, sem editar | São 45 `.gs` |
+| 2 | Aba **Médicos MediQuo**: uma linha por médico da MediQuo (A nome completo, B CRM). Para o teste do passo 5.2/9, inclua também a linha fictícia `Paulo Ficticio Ramos` · `CRM-SP 123456` | — |
+| 3 | Menu **Absenteísmo → Atualizar sistema** | Testes **✅ 200/200** e última linha **✅ Sistema atualizado (versão 0.6.0)**. A instalação criou o gatilho `gatilhoAutenticidade` |
+| 4 | **Implantar → Gerenciar implantações → ✏️ → Nova versão** | — |
+| 5 | Menu **Verificar sistema** | Nenhum ❌; **✅ Versão 0.6.0**; **✅ Médicos MediQuo: N na aba**; **✅ Validações na plataforma esperando nova tentativa: 0**; os 45 arquivos presentes |
+| 6 | Abrir `https://{endereço da Vercel}/teste/` | **✅ 70/70** e "Frontend 0.6.0". As suítes "Leitura do atestado: regras" e "Leitura do PDF no navegador" leem os PDFs fictícios com o pdf.js (precisa de internet: o pdf.js vem do jsDelivr). Um erro no console com `leitura.pdf` é esperado: é o caso de teste da falha de leitura |
+
+### 5.2 Roteiro no navegador (de preferência no celular)
+
+| # | O que fazer | Esperado (aceite) |
+|---|---|---|
+| 1 | Entrar como colaborador e enviar `mevo-ficticio.pdf` (atestado na página 1, declaração na página 2) | A agenda abre na hora ("Atestado recebido"). Aba **Casos**: `PENDENTE_AGENDAMENTO`, **Indício de tipo** `atestado` (não é barrado pela declaração da página 2), **Plataforma** `mevo`, **Hash do código/token** preenchido |
+| 2 | Sem agendar, esperar uns segundos e reabrir a aba Casos | **Situação da leitura** `OK`; **Leitura (JSON)** com `"tipo":"atestado"`, `dias` 3, `inicio` 2027-01-05, `fim` 2027-01-07, CID `T18.5`, emissor com CRM 123456 SP `"fonte":"metadados"` e `"registroConfere":true`; `paciente` só com `confere`/`difere` (nenhum CPF nem nascimento) |
+| 3 | Mesma linha: **Autenticidade** e **Camadas (JSON)** | `DIVERGENTE` com "nome do paciente diferente do cadastro; CPF do paciente diferente do cadastro…"; em Camadas, a validação na plataforma `NAO_CONFERIDO` ou `DIVERGENTE` (o token fictício não existe na Mevo). Nunca recusa: o caso segue para a agenda |
+| 4 | Agendar a consulta e enviar `declaracao-ficticia.pdf` | Segue para a agenda (não é barrado: no PDF, o navegador só dá o indício). Aba Casos: `AGENDADO` (ligado à consulta marcada, D13) com **Indício de tipo** `declaracao`: fila "Possível declaração" da médica (Incremento 6) |
+| 5 | Cancelar a consulta e enviar `digitalizado-ficticio.pdf` (só imagem) | Agenda na hora; a leitura rápida não dá indício (página sem texto). Em até ~30 s (o OCR baixa o modelo na 1ª vez), **Leitura (JSON)** com `"metodo":"ocr"` e a confiança em cada campo |
+| 6 | Agendar. Colar um link **real** da Memed de uma **declaração de comparecimento** | Mensagem "Este documento é uma declaração de comparecimento, não um atestado…", sem agenda; histórico "Declaração de comparecimento (não é atestado)". Aba Casos: `DECLARACAO`, **Tipo lido pelo servidor** `declaracao`. *Se a Memed devolver só a casca da página (o diagnóstico 0.2 diz), o caso segue como atestado com leitura pendente: me mande o resultado* |
+| 7 | Colar um link **real** da Memed de um **atestado** | Segue para a agenda; **Tipo lido pelo servidor** `atestado`, dias e CID lidos (com a mesma ressalva do passo 6) |
+| 8 | Colar um link **real** da Mevo com `?utm_source=whatsapp&s=w` ou com `?hash=…&s=wpp` | Reconhecido sem perguntar tipo nem plataforma. Na planilha de logs, **nenhuma** linha (Eventos, Integracoes, Falhas) contém o `hash`, o código do link ou o link |
+| 9 | Aba **Médicos MediQuo** com a linha fictícia do passo 5.1/2 | O emissor do `mevo-ficticio.pdf` sairá "Sim" na coluna "Emitido por médico da MediQuo?" (as listas chegam nos Incrementos 6 e 7; a regra está em `testarTudo`). Apague a linha fictícia depois |
+| 10 | No celular, abrir a tela de envio com a internet bem fraca (ou modo avião depois de abrir) e enviar um PDF | O envio não espera a leitura. Na aba **Falhas** (ou no log técnico), a falha da leitura aparece como `colaborador/leitura.pdf` com o código (ex.: `LIB_LOAD_FAILED`), **sem nenhum valor lido**. A aba Casos fica com leitura `PENDENTE` ou `FALHA` |
+| 11 | `92_Suporte`, `cpf: '{o seu CPF}'` → **`rastrearCaso`** | Cada caso com "leitura OK/PENDENTE/FALHA", o indício, o tipo lido pelo servidor e a autenticidade com o motivo, sem CID nem dado lido |
+
+### 5.3 Atestado com consulta já marcada e duplicado
+
+- Enviar de novo o **mesmo** `mevo-ficticio.pdf` com o caso em andamento: nada novo é criado (envio repetido, pelo arquivo ou pelo token).
+- Com um segundo colaborador de teste da mesma empresa, enviar o mesmo PDF: a autenticidade do segundo caso traz "o mesmo documento foi enviado por outra pessoa".
+
+### 5.4 Validação da Mevo com um PDF real (depois do diagnóstico)
+
+O diagnóstico (0.2) mostra se a Mevo responde no formato do validador do ITI (`signatureFiles`) e se devolve o mesmo arquivo. Com isso confirmado, um PDF **real** da Mevo do **próprio** colaborador de teste sai `CONFERIDO` ("a plataforma devolveu o mesmo arquivo para o token impresso"). Se o arquivo vier de um domínio que não está na aba Plataformas, o motivo diz qual: acrescente-o em **Domínios aceitos** (`CONFIGURACAO.md`, Plataformas). Não suba PDF real ao repositório nem à planilha de testes.
+
+### 5.5 Limpar
+
+1. Cancele as consultas de teste pela tela do colaborador.
+2. Apague a linha fictícia da aba Médicos MediQuo.
 3. `teste.ativo = nao` e **Recarregar configuração**, quando terminar.
 
 ## Se algo não sair como esperado

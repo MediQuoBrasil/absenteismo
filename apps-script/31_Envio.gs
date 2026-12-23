@@ -10,12 +10,18 @@
  * existe, sem duplicar (dois cliques, nova tentativa depois de um tempo esgotado).
  *
  * PDF: base64, até 5 MB, assinatura `%PDF-`. O indício de tipo do navegador (`tipoRapido`) só põe o
- * caso na fila "Possível declaração" da médica; nunca decide nada (D1, P8). A leitura do conteúdo é do
- * Incremento 5: aqui o caso nasce com "leitura pendente".
+ * caso na fila "Possível declaração" da médica; nunca decide nada (D1, P8). O caso nasce com "leitura
+ * pendente": a leitura completa chega depois, do navegador (`colab.registrarLeitura`, 32_Leitura.gs).
+ * Incremento 5: as chaves de busca do navegador (plataforma e token, D2) dão o hash do token, para
+ * achar o mesmo documento enviado de novo; o servidor lê a estrutura da assinatura nos bytes
+ * (camada 1, 33_Autenticidade.gs) e o caso nasce `NAO_CONFERIDO` até a leitura chegar.
  * Link: só de plataformas da aba Plataformas. O servidor extrai o código (e o `hash` da Mevo), monta
  * ele mesmo o endereço oficial, busca sem sair dos domínios da plataforma e grava uma cópia. Sem
  * documento (link sem `hash`, `hash` vencido, plataforma fora do ar), o caso não nasce e a pessoa é
- * orientada a enviar o PDF (D26). Nunca vão para log: link, código, `hash`, token.
+ * orientada a enviar o PDF (D26). Incremento 5: conteúdo em HTML ou JSON é lido aqui com as regras do
+ * navegador; declaração lida com segurança nasce `DECLARACAO` (sem agenda, sem lembrete, sem ligar a
+ * uma consulta marcada) e a pessoa vê o texto `declaracao_barrada`; PDF obtido pelo link fica com
+ * leitura pendente, para a médica. Nunca vão para log: link, código, `hash`, token.
  *
  * A gravação no Drive fica fora do lock; a planilha, dentro. Se a planilha falhar depois do Drive, o
  * arquivo vai para `_orfaos/` (nada é apagado). Limite de 10 envios por pessoa por hora
@@ -159,13 +165,14 @@ const exigirLimiteDeEnvio = (sessao) => {
 };
 
 /**
- * O mesmo documento, da mesma pessoa, com o caso em andamento (envio repetido).
+ * O mesmo documento, da mesma pessoa, com o caso em andamento (envio repetido): o mesmo arquivo, ou o
+ * mesmo código de link ou token impresso (Incremento 5: o mesmo PDF da Mevo baixado de novo).
  * @param {SituacaoDaPessoa} situacao
  * @param {{sha256: string, hashCodigo: string}} doc
  * @returns {(Caso & {linha: number})|undefined}
  */
 const envioRepetido = (situacao, doc) => situacao.casos.find((c) => SITUACOES_CASO_ABERTO.includes(c.situacao)
-  && ((doc.hashCodigo !== '' && c.hashCodigo === doc.hashCodigo) || (doc.hashCodigo === '' && c.sha256 === doc.sha256)));
+  && ((doc.hashCodigo !== '' && c.hashCodigo === doc.hashCodigo) || (doc.sha256 !== '' && c.sha256 === doc.sha256)));
 
 /**
  * Recusa um novo envio com atestado esperando agendamento (um caso pendente por vez).
@@ -190,23 +197,27 @@ const respostaDoEnvio = (contexto, caso, situacao) => {
   const ligado = caso.situacao === SITUACOES_CASO.AGENDADO
     ? situacao.agendamentos.find((a) => a.id === caso.agendamentoAtual) : null;
   const consultaEm = ligado ? ligado.dataHora : '';
+  let mensagem = '';
+  if (caso.situacao === SITUACOES_CASO.DECLARACAO) mensagem = contexto.config.textos.declaracao_barrada;
+  else if (consultaEm) {
+    mensagem = preencherTexto(contexto.config.textos.consulta_ja_marcada, { data: `${dataBr(consultaEm.slice(0, 10)).slice(0, 5)}, às ${consultaEm.slice(11)}` });
+  }
   return {
     situacao: caso.situacao,
     consultaEm,
-    mensagem: consultaEm
-      ? preencherTexto(contexto.config.textos.consulta_ja_marcada, { data: `${dataBr(consultaEm.slice(0, 10)).slice(0, 5)}, às ${consultaEm.slice(11)}` })
-      : '',
+    mensagem,
     estado: estadoDoColaborador(contexto.config, contexto.sessao, contexto.instante, situacao),
   };
 };
 
 /**
  * Grava o caso novo (fora do lock: o arquivo; dentro: a planilha). Liga à consulta marcada que ainda
- * não começou (D13). Repetido → devolve o caso que já existe.
+ * não começou (D13), salvo a declaração barrada pelo servidor (não abre agenda nem usa consulta).
+ * Repetido → devolve o caso que já existe. `extras`: leitura, tipo lido e autenticidade (Incremento 5).
  * @param {ContextoAutenticado} contexto
  * @param {RegistroColaborador} colaborador
  * @param {{bytes: number[], mime: string, extensao: string, sha256: string, hashCodigo: string,
- *   origem: 'PDF'|'LINK', plataforma: string, indicioTipo: string, evento: string}} doc
+ *   origem: 'PDF'|'LINK', plataforma: string, indicioTipo: string, evento: string, extras?: Partial<Caso>}} doc
  * @returns {{caso: Caso, situacao: SituacaoDaPessoa, repetido: boolean}}
  */
 const gravarEnvio = (contexto, colaborador, doc) => {
@@ -219,9 +230,11 @@ const gravarEnvio = (contexto, colaborador, doc) => {
       const repetido = envioRepetido(situacao, doc);
       if (repetido) return { caso: repetido, situacao, repetido: true };
       exigirSemPendencia(situacao);
-      const consulta = consultaFuturaAtiva(situacao.agendamentos, instante);
-      const ator = { papel: PAPEIS.COLABORADOR, quem: colaborador.nome };
+      const declaracao = doc.evento === EVENTOS_CASO.ENVIAR_LINK_DECLARACAO;
+      const consulta = declaracao ? null : consultaFuturaAtiva(situacao.agendamentos, instante);
+      const ator = declaracao ? { papel: PAPEL_SISTEMA, quem: 'leitura do link' } : { papel: PAPEIS.COLABORADOR, quem: colaborador.nome };
       const novo = {
+        ...(doc.extras || {}),
         id,
         empresa: sessao.empresa,
         colaborador: sessao.pessoa,
@@ -277,7 +290,8 @@ const concluirEnvio = (contexto, colaborador, r, detalhe) => {
 /* ───────────────────────── Ações ───────────────────────── */
 
 /**
- * `colab.enviarPdf` {pdf (base64), tipoRapido?}.
+ * `colab.enviarPdf` {pdf (base64), tipoRapido?, chaves? {plataforma, token}}. As chaves são só de
+ * busca (D2): dão o hash do token; a verificação na plataforma vem com a leitura completa.
  * @param {Record<string, unknown>} dados
  * @param {ContextoAutenticado} contexto
  * @returns {RespostaEnvio}
@@ -287,27 +301,35 @@ const acaoColabEnviarPdf = (dados, contexto) => {
   exigirLimiteDeEnvio(sessao);
   const bytes = bytesDoPdfEnviado(dados.pdf);
   const indicioTipo = lerIndicioTipo(dados.tipoRapido);
+  const chaves = lerChavesDeBusca(dados.chaves, config.plataformas);
+  const hashCodigo = hashDoToken(chaves);
   const colaborador = colaboradorDaSessao(config, sessao);
   const sha256 = sha256Hex(bytes);
   const antes = lerSituacaoDaPessoa(config, sessao.empresa, sessao.pessoa);
-  const repetido = envioRepetido(antes, { sha256, hashCodigo: '' });
+  const repetido = envioRepetido(antes, { sha256, hashCodigo });
   if (repetido) {
     concluirEnvio(contexto, colaborador, { caso: repetido, repetido: true }, 'PDF');
     return respostaDoEnvio(contexto, repetido, antes);
   }
   exigirSemPendencia(antes);
+  const assinatura = analisarAssinaturaPdf(bytes);
+  const inicial = autenticidadeInicial(assinatura);
   const r = gravarEnvio(contexto, colaborador, {
     bytes,
     mime: 'application/pdf',
     extensao: 'pdf',
     sha256,
-    hashCodigo: '',
+    hashCodigo,
     origem: 'PDF',
-    plataforma: '',
+    plataforma: chaves.plataforma,
     indicioTipo,
     evento: EVENTOS_CASO.ENVIAR_PDF,
+    extras: {
+      autenticidade: inicial.autenticidade, motivoAutenticidade: inicial.motivo, camadas: inicial.camadas, origemAutenticidade: 'AUTO',
+    },
   });
-  concluirEnvio(contexto, colaborador, r, `PDF · ${bytes.length} bytes · indício ${indicioTipo || 'nenhum'}`);
+  concluirEnvio(contexto, colaborador, r, `PDF · ${bytes.length} bytes · indício ${indicioTipo || 'nenhum'}`
+    + ` · assinatura ${assinatura.resultado.toLowerCase()}${assinatura.resultado === 'PRESENTE' && !assinatura.cobreTudo ? ' sem cobrir o arquivo' : ''}`);
   return respostaDoEnvio(contexto, r.caso, r.situacao);
 };
 
@@ -363,17 +385,51 @@ const acaoColabEnviarLink = (dados, contexto) => {
     cid: contexto.cid, instante, sistema: plataforma.nome, rota: 'documento pelo link', status: doc.status, ms: doc.ms, tentativas: doc.saltos + 1, resultado: doc.ok ? 'SUCESSO' : 'FALHA', erro: doc.motivo,
   });
   if (!doc.ok) throw falhar(doc.motivo);
+  const sha256 = sha256Hex(doc.bytes);
+  const lida = lerDocumentoDoLink(doc, { plataformas: config.plataformas, colaborador, instante });
+  const plano = planejarEnvioDoLink(lida);
+  const assinatura = doc.extensao === 'pdf' ? analisarAssinaturaPdf(doc.bytes) : { resultado: 'NAO_SE_APLICA', cobreTudo: false, subfiltro: '' };
+  const aut = verificarAutenticidade(contexto, {
+    caso: {
+      ...casoVazio({}), empresa: sessao.empresa, colaborador: sessao.pessoa, sha256, hashCodigo, enviadoEm: instante, camadas: { assinatura },
+    },
+    leitura: lida.leitura,
+    paciente: lida.leitura ? lida.leitura.paciente : null,
+    chaves: lida.chaves,
+    origem: 'LINK',
+  });
   const r = gravarEnvio(contexto, colaborador, {
     bytes: doc.bytes,
     mime: doc.mime,
     extensao: doc.extensao,
-    sha256: sha256Hex(doc.bytes),
+    sha256,
     hashCodigo,
     origem: 'LINK',
     plataforma: plataforma.id,
     indicioTipo: '',
-    evento: EVENTOS_CASO.ENVIAR_LINK_ATESTADO,
+    evento: plano.evento,
+    extras: {
+      ...plano.extras, autenticidade: aut.autenticidade, motivoAutenticidade: aut.motivo, camadas: aut.camadas, origemAutenticidade: 'AUTO',
+    },
   });
-  concluirEnvio(contexto, colaborador, r, `link ${plataforma.nome} · ${doc.extensao} · ${doc.bytes.length} bytes`);
+  concluirEnvio(contexto, colaborador, r, `link ${plataforma.nome} · ${doc.extensao} · ${doc.bytes.length} bytes`
+    + ` · leitura ${lida.lida ? `${lida.leitura.tipo} pelo servidor` : 'pendente'}${plano.evento === EVENTOS_CASO.ENVIAR_LINK_DECLARACAO ? ' · declaração barrada' : ''}`
+    + ` · autenticidade ${aut.autenticidade}`);
   return respostaDoEnvio(contexto, r.caso, r.situacao);
+};
+
+/**
+ * O que o envio por link vira, pela leitura do servidor (pura; D1): declaração lida com segurança →
+ * `DECLARACAO`; o resto (atestado, indefinido, não lido) → `PENDENTE_AGENDAMENTO`, na dúvida como
+ * atestado. Com texto lido, a leitura nasce "OK" e o tipo lido fica em "Tipo lido pelo servidor".
+ * @param {LeituraDoLink} lida
+ * @returns {{evento: string, extras: Partial<Caso>}}
+ */
+const planejarEnvioDoLink = (lida) => {
+  if (!lida.lida) return { evento: EVENTOS_CASO.ENVIAR_LINK_ATESTADO, extras: { situacaoLeitura: 'PENDENTE' } };
+  const extras = { situacaoLeitura: 'OK', leitura: lida.leitura, tipoServidor: lida.leitura.tipo };
+  return {
+    evento: lida.declaracaoSegura ? EVENTOS_CASO.ENVIAR_LINK_DECLARACAO : EVENTOS_CASO.ENVIAR_LINK_ATESTADO,
+    extras,
+  };
 };

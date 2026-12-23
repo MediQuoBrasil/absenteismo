@@ -4,14 +4,21 @@
  *
  * O PDF é conferido no navegador (tamanho e `%PDF-`) e mandado assim que escolhido; o servidor
  * confere de novo e grava. O link vai como texto: quem reconhece a plataforma, monta o endereço e
- * busca o documento é o servidor (o navegador nunca busca o link). O indício de tipo pela leitura
- * rápida do PDF chega com a leitura do atestado (Incremento 5).
+ * busca o documento é o servidor (o navegador nunca busca o link).
+ *
+ * Incremento 5 (prompt 5.1, itens 3 e 4): antes de mandar o PDF, a leitura rápida (só texto
+ * digital, até ~2 s) dá o indício de tipo e as chaves de busca, na mesma chamada. Depois do envio, a
+ * leitura completa roda enquanto a pessoa escolhe o horário e é registrada no servidor; lenta ou com
+ * falha, nunca impede o agendamento. Link lido pelo servidor como declaração volta com a situação
+ * `DECLARACAO` e o texto da configuração: a agenda não abre.
  */
 
 import { APP_CONFIG } from '../config/app.js';
 import { mensagemComCodigo } from '../core/correlacao.js';
 import { AppError } from '../core/errors.js';
 import { lerPdfParaEnvio } from '../core/arquivo-pdf.js';
+import { precarregarPdfJs } from '../core/pdf-reader.js';
+import { leituraRapida, lerERegistrar } from '../atestado/envio-leitura.js';
 import { nota, porId } from '../ui/dom.js';
 
 /**
@@ -48,7 +55,7 @@ const mensagemDoEnvio = (contexto, resposta) => {
 /**
  * Cria o bloco de envio.
  * @param {{contexto: ContextoFrente, aoEnviar: (r: RespostaEnvio) => void, aoDesatualizar: () => void,
- *   tempo: (etapa: string, ms: number) => void}} opcoes
+ *   tempo: (etapa: string, ms: number, metodo?: string) => void}} opcoes
  * @returns {EnvioView}
  */
 const criarEnvioView = (opcoes) => {
@@ -95,9 +102,20 @@ const criarEnvioView = (opcoes) => {
       mostrarStatus('');
       el.link.value = '';
       opcoes.aoEnviar(/** @type {RespostaEnvio} */ (resposta.dados));
+      return /** @type {RespostaEnvio} */ (resposta.dados);
     } catch (erro) {
       mostrarStatus(opcoes.contexto.mensagemDaFalha(erro, etapa));
     }
+    return undefined;
+  };
+
+  /**
+   * Leitura completa depois do envio, sem esperar (a agenda já está na tela).
+   * @param {Uint8Array} conteudo
+   * @returns {void}
+   */
+  const lerDepoisDoEnvio = (conteudo) => {
+    lerERegistrar(conteudo, opcoes.contexto.chamar, { tempo: opcoes.tempo }).catch(() => { /* lerERegistrar não lança. */ });
   };
 
   el.forma.addEventListener('change', (evento) => {
@@ -113,8 +131,13 @@ const criarEnvioView = (opcoes) => {
     if (!arquivo || ocupado) return;
     travar(true);
     try {
-      const { base64 } = await lerPdfParaEnvio(arquivo);
-      await enviar('colab.enviarPdf', { pdf: base64 }, 'envio.pdf');
+      const { base64, conteudo } = await lerPdfParaEnvio(arquivo);
+      mostrarStatus('Conferindo o arquivo…', 'nota', 'envio');
+      const rapida = await leituraRapida(conteudo);
+      opcoes.tempo('leitura.rapida', rapida.ms);
+      const dados = { pdf: base64, ...(rapida.tipoRapido ? { tipoRapido: rapida.tipoRapido } : {}), ...(rapida.chaves ? { chaves: rapida.chaves } : {}) };
+      const enviado = await enviar('colab.enviarPdf', dados, 'envio.pdf');
+      if (enviado) lerDepoisDoEnvio(conteudo);
     } catch (erro) {
       if (erro instanceof AppError) mostrarStatus(`${erro.userMessage} Envie o PDF do atestado (até 5 MB).`);
       else mostrarStatus(opcoes.contexto.mensagemDaFalha(erro, 'envio.pdf'));
@@ -142,6 +165,7 @@ const criarEnvioView = (opcoes) => {
 
   return {
     mostrar: (estado) => {
+      precarregarPdfJs();
       el.privacidade.hidden = !estado.primeiroEnvio;
       el.privacidadeTexto.textContent = estado.textos.privacidade;
       el.avisoCid.textContent = estado.textos.avisoCid;

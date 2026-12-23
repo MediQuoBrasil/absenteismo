@@ -2,9 +2,9 @@
 
 Webapp de gestão de absenteísmo: o colaborador envia o atestado e agenda uma consulta de acompanhamento com a médica do trabalho; a médica emite um parecer; o RH/DP acompanha. Backend em Google Apps Script (planilhas e Drive), frontend estático na Vercel.
 
-**Versão:** backend `0.5.0` (`apps-script/84_Versao.gs`) · frontend `0.5.0` (`assets/js/config/app.js`). As duas mudam juntas a cada entrega.
+**Versão:** backend `0.6.0` (`apps-script/84_Versao.gs`) · frontend `0.6.0` (`assets/js/config/app.js`). As duas mudam juntas a cada entrega.
 
-**Estado:** Incremento 4: lembretes diários por WhatsApp (AgendaZap) a quem enviou atestado e não agendou, das 09:00 às 12:00, um por pessoa por dia, com resumo diário ao RH e ao admin e `simularLembretesDeHoje` no editor. Incremento 3: envio do atestado pelo colaborador (PDF ou link, sem perguntar tipo nem plataforma), agendamento da consulta de acompanhamento na agenda da médica (AgendaZap), meus agendamentos (remarcar e cancelar), aviso da hora da consulta, histórico, reconciliação com o AgendaZap a cada 10 min e `rastrearCaso` no editor. Incremento 2: cadastro de colaboradores por planilha (.xlsx ou .csv, com conferência antes de gravar) e manual, lista de colaboradores com editar e inativar, unidades por empresa e avisos de cadastro (gravados na aba Avisos). Incremento 1: configuração (empresas, temas, acessos), login das quatro frentes (colaborador e RH no endereço da empresa, médica em `/saude/`, admin em `/admin/`), código de acesso, bloqueio por escopo e desbloqueio, sessões por papel, aparência da empresa e encerramento de sessões. Sobre a fundação do Incremento 0 (logs em camadas, `log.cliente`, versão, instalação, verificação, testes, menu, pausas, `/teste/` e diagnóstico das integrações). Leitura do atestado e painéis chegam nos próximos incrementos.
+**Estado:** Incremento 5: leitura do atestado (pdf.js e OCR no navegador do colaborador; HTML e JSON de link no servidor), atestado ou declaração por página, indício de tipo no envio, declaração de link barrada pelo servidor, autenticidade em três camadas (assinatura, plataforma, coerência) e "Emitido por médico da MediQuo?". Incremento 4: lembretes diários por WhatsApp (AgendaZap) a quem enviou atestado e não agendou, das 09:00 às 12:00, um por pessoa por dia, com resumo diário ao RH e ao admin e `simularLembretesDeHoje` no editor. Incremento 3: envio do atestado pelo colaborador (PDF ou link, sem perguntar tipo nem plataforma), agendamento da consulta de acompanhamento na agenda da médica (AgendaZap), meus agendamentos (remarcar e cancelar), aviso da hora da consulta, histórico, reconciliação com o AgendaZap a cada 10 min e `rastrearCaso` no editor. Incremento 2: cadastro de colaboradores por planilha (.xlsx ou .csv, com conferência antes de gravar) e manual, lista de colaboradores com editar e inativar, unidades por empresa e avisos de cadastro (gravados na aba Avisos). Incremento 1: configuração (empresas, temas, acessos), login das quatro frentes (colaborador e RH no endereço da empresa, médica em `/saude/`, admin em `/admin/`), código de acesso, bloqueio por escopo e desbloqueio, sessões por papel, aparência da empresa e encerramento de sessões. Sobre a fundação do Incremento 0 (logs em camadas, `log.cliente`, versão, instalação, verificação, testes, menu, pausas, `/teste/` e diagnóstico das integrações). Frente da médica, parecer e painéis chegam nos próximos incrementos.
 
 - Como configurar: [`CONFIGURACAO.md`](CONFIGURACAO.md)
 - Como testar: [`TESTE.md`](TESTE.md)
@@ -22,7 +22,7 @@ vercel.json             CSP, noindex, cabeçalhos de segurança e o rewrite de /
 assets/css/style.css    Componentes e tema MediQuo (os temas das empresas vêm da API)
 assets/img/             Só a logo MediQuo
 assets/js/config/       Configuração pública (URL do Web App, versão). Sem segredos
-assets/js/core/         Genéricos: logger, erros, retry, ID de correlação, CPF, datas e telefone, leitura de .xlsx e .csv
+assets/js/core/         Genéricos: logger, erros, retry, ID de correlação, CPF, datas e telefone, leitura de .xlsx e .csv, pdf.js e OCR
 assets/js/api/          Cliente do Web App, token da sessão, código do endereço e log.cliente
 assets/js/ui/           DOM seguro (só textContent) e abas ARIA
 assets/js/tema/         Valida, aplica e lembra o tema da empresa (tokens e logo)
@@ -33,10 +33,12 @@ assets/js/gestao/       Peças do RH e do admin (aparência)
 assets/js/cadastro/     Colaboradores e cadastro do RH e do admin: planilha pelo cabeçalho, conferência, formulário, lista
 assets/js/colaborador/  Tela do colaborador: envio, consulta marcada, hora da consulta e histórico
 assets/js/agenda/       Escolha do dia e do horário (agendar e remarcar)
+assets/js/atestado/     Leitura do atestado: regras (também geradas para o Apps Script), leitor do PDF, leitura no envio
 assets/js/saude/        Entrada da médica
 assets/js/admin/        Entrada e telas do admin (bloqueados, acessos, sessões, sistema)
-assets/js/teste/        Executor e suítes da página /teste/
+assets/js/teste/        Executor, suítes e dados fictícios (inclusive PDFs) da página /teste/
 apps-script/            Backend: arquivos .gs colados no projeto vinculado à planilha de configuração
+tools/                  Só para quem desenvolve: gera o 36_RegrasAtestado.gs e o hash do import map (fora do deploy)
 ```
 
 | Faixa | Arquivos `.gs` |
@@ -44,13 +46,13 @@ apps-script/            Backend: arquivos .gs colados no projeto vinculado à pl
 | 00–09 Base | 00_Config, 01_Cache, 02_Lock, 03_Http, 04_Erros, 05_Texto, 06_Cripto, 07_ModoTeste, 08_Estado, 09_Escopo |
 | 10–14 Acesso | 10_Acessos, 11_Auth, 12_Bloqueio, 13_Sessao, 14_Empresas (e tema) |
 | 20–21 Cadastro | 20_Colaboradores (índice do login, regras, lista, cadastro manual e inativação), 21_Importacao (planilha: conferir e gravar) |
-| 30–35 Casos | 30_Casos (modelo e transições puras), 31_Envio (PDF e link), 35_Plataformas (reconhecimento de links e aba Plataformas) |
+| 30–36 Casos | 30_Casos (modelo e transições puras), 31_Envio (PDF e link), 32_Leitura (leitura do link e registro da leitura do navegador), 33_Autenticidade (camadas, validação na plataforma, novas tentativas), 34_MedicosMediQuo, 35_Plataformas (reconhecimento de links e aba Plataformas), 36_RegrasAtestado (**gerado** de `assets/js/atestado/regras.js`: não edite) |
 | 40–41 Arquivos | 40_Drive (pastas por empresa e ano, `_orfaos`) |
 | 50–54 Agenda | 50_Fila (fila de lembretes), 51_AgendaZap, 52_Lembretes (aba Alertas, plano do dia, envio e fechamento), 53_Agenda (agenda e tela do colaborador), 54_Reconciliacao |
 | 60–62 Painéis | 60_Avisos (só a gravação; a lista e "Marcar como resolvido" chegam com o painel) |
 | 70–72 Logs | 70_LogNegocio, 71_LogTecnico, 72_LogCliente |
 | 80–84 Operação | 80_Gatilhos, 81_Menu, 82_Instalacao, 83_Verificacao, 84_Versao |
-| 90–94 Testes e suporte | 90_Testes, 91_TestesIntegracao, 92_Suporte (`rastrearCaso`, `simularLembretesDeHoje`), 93_Diagnostico, 94_Cid11 |
+| 90–95 Testes e suporte | 90_Testes, 91_TestesIntegracao, 92_Suporte (`rastrearCaso`, `simularLembretesDeHoje`), 93_Diagnostico, 94_Cid11, 95_TestesLeitura (suítes do Incremento 5) |
 
 O navegador chama o Web App direto (sem funções nem segredos na Vercel). Toda leitura e escrita das regras de negócio passa por `09_Escopo.gs`, que exige o escopo (uma empresa ou todas) vindo da sessão no servidor.
 
@@ -85,6 +87,16 @@ O navegador chama o Web App direto (sem funções nem segredos na Vercel). Toda 
 - **Agenda:** datas e horários livres do serviço de consulta **da empresa da sessão**, de 1 h a 7 dias à frente. O horário é conferido de novo logo antes de criar, com chave de idempotência (dois cliques → uma consulta). Recusa do AgendaZap por cadastro vira **conflito de cadastro**: o caso segue pendente e RH e admin recebem aviso. Nunca outro CPF.
 - **Meus agendamentos:** remarcar (cria o novo e só depois cancela o antigo) e cancelar (com confirmação), até o início. No dia e na hora, "Sua consulta é agora", pelo relógio do servidor.
 - A API do colaborador nunca devolve ID de arquivo, CID, dias, dados lidos ou parecer: só a situação, a consulta e o histórico.
+
+### Leitura do atestado e autenticidade
+
+- **PDF:** antes do envio, a leitura rápida (só texto digital, até ~2 s) manda junto o **indício** de tipo e as chaves de busca (plataforma e token). Depois, a leitura completa (pdf.js; OCR `por` só nas páginas sem texto) roda enquanto a pessoa escolhe o horário e vai ao servidor por `colab.registrarLeitura`, uma vez. Lenta ou com falha, nunca impede o agendamento: o caso fica com leitura pendente ou "falha", para a médica.
+- **Tipo por página** (`assets/js/atestado/regras.js`): afastamento prevalece sobre comparecimento; CID não decide; título (linha inteira) só confirma; metadado ICP-Brasil de atestado num arquivo sem página de atestado → indefinido. Havendo atestado em qualquer página, o documento é atestado.
+- **Quem barra declaração é só o servidor, e só num link que ele mesmo leu** (HTML ou JSON): declaração com segurança → caso `DECLARACAO`, sem agenda e sem lembrete, com o texto `declaracao_barrada`. No PDF, o indício "declaração" só põe o caso na fila "Possível declaração" da médica. Na dúvida, atestado.
+- **Mesmo código nos dois lados:** o Apps Script recebe uma cópia gerada das regras (`apps-script/36_RegrasAtestado.gs`, por `node tools/gerar-regras-gs.mjs`).
+- **Autenticidade** (`33_Autenticidade.gs`): assinatura (estrutura no PDF gravado), plataforma (link obtido no endereço oficial; PDF da Mevo validado pelo token e código no contrato do validar.iti.gov.br, com o SHA-256 do arquivo devolvido) e coerência (paciente contra o cadastro, documento de outra pessoa, emissão, registro). Resultado `CONFERIDO`, `NAO_CONFERIDO` ou `DIVERGENTE` com motivo; nunca recusa. Plataforma fora do ar → nova tentativa (`gatilhoAutenticidade`, a cada 10 min).
+- **Emitido por médico da MediQuo?** pelo CRM (ou pelo nome, sem CRM) contra a aba Médicos MediQuo; calculado ao montar as listas, nunca gravado.
+- CPF e nascimento lidos do documento só servem para comparar: do navegador vão como SHA-256; nada deles é gravado. Nenhum log leva CID, dias, texto, token, código de acesso, link ou `hash`.
 - **Reconciliação** (`gatilhoReconciliacao`, a cada 10 min): cancelado no AgendaZap → volta a "falta agendar"; remarcado por fora → adota o novo horário (ambíguo → aviso ao admin); agendamento desconhecido de quem espera agendamento → adotado; feito por fora sem correspondência → aviso ao admin; cancelamento que falhou → repetido.
 
 ### Lembretes de quem não agendou
@@ -142,6 +154,9 @@ Nada aqui importa ou referencia o `nf-mediquo` em tempo de execução: o código
 | `apps-script/81_Menu.gs` | `apps-script/81_Menu.gs` | itens deste produto (Desbloquear CPF… nos dois escopos, Encerrar sessões… por empresa ou CPF) |
 | `apps-script/82_Instalacao.gs` | `apps-script/82_Instalacao.gs` | estrutura deste produto, `atualizarSistema` |
 | `apps-script/90_Testes.gs` | `apps-script/90_Testes.gs` | suítes deste produto, `executarTestes` |
+| `assets/js/core/pdf-reader.js` | `assets/js/core/pdf-reader.js` | texto da página pronto (sem `text-layout`), metadados, links das anotações, pré-carga, cópia dos bytes |
+| `assets/js/core/ocr.js` | `assets/js/core/ocr.js` | devolve a confiança; worker encerrado ao fim de cada leitura |
+| `tools/import-map-hash.mjs` | `tools/import-map-hash.mjs` | confere as duas páginas com import map e o `vercel.json` |
 | `assets/js/core/errors.js` | `assets/js/core/errors.js` | nada |
 | `assets/js/core/xlsx-reader.js` | `assets/js/relatorio/xlsx-reader.js` | nada |
 | `assets/js/core/arquivo-pdf.js` | `assets/js/core/file-guard.js` | limite da configuração, `.pdf` ou `application/pdf`, base64 em blocos para o envio |
@@ -153,8 +168,8 @@ Nada aqui importa ou referencia o `nf-mediquo` em tempo de execução: o código
 | `assets/js/core/retry.js` | `assets/js/core/retry.js` | nada |
 | `assets/js/core/logger.js` | `assets/js/core/logger.js` | falhas vão ao `log.cliente`, só com campos fixos |
 | `assets/js/api/api-client.js` | `assets/js/portal/api-client.js` | ID de correlação na resposta e no erro, modo silencioso, limite do corpo, endereço no envelope, tempo máximo por chamada |
-| `assets/js/config/app.js` | `assets/js/config/portal.js` | versão do frontend e limite do corpo |
-| `vercel.json` | `vercel.json` | CSP sem jsDelivr (ainda não usado), `X-Robots-Tag`, rewrite de `/{código}` |
+| `assets/js/config/app.js` | `assets/js/config/portal.js` e `config/app.js` | versão do frontend, limite do corpo; limites da leitura e endereços do pdf.js e do Tesseract |
+| `vercel.json` | `vercel.json` | `X-Robots-Tag`, rewrite de `/{código}`; jsDelivr, `wasm-unsafe-eval` e hash do import map desde o Incremento 5 |
 
 ---
 
@@ -167,7 +182,7 @@ Diagnóstico no navegador: acrescente `?debug=1` à URL para logs detalhados no 
 
 ## Segurança
 
-- CSP restritiva (`default-src 'none'`, sem script ou estilo embutido), `frame-ancestors 'none'`, `noindex` em todas as páginas.
+- CSP restritiva (`default-src 'none'`, sem script ou estilo embutido além do import map, liberado pelo hash), `frame-ancestors 'none'`, `noindex` em todas as páginas. pdf.js e Tesseract.js vêm do jsDelivr com versão fixa e SRI no import map.
 - Texto vindo de fora só entra no DOM por `textContent`.
 - Segredos (token do AgendaZap, credenciais da OMS, `PEPPER_CODIGO`) só nas Script Properties do Apps Script.
 - Nomes, logos e temas das empresas, nome da médica e dados reais não entram no repositório: vêm da planilha de configuração e do Drive.

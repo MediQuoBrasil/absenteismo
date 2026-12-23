@@ -9,7 +9,7 @@
  */
 
 /** Versão do backend (Apps Script). Trocar a cada entrega, junto da do frontend. */
-const VERSAO_BACKEND = '0.5.0';
+const VERSAO_BACKEND = '0.6.0';
 
 /**
  * @typedef {Object} VersaoPublicada
