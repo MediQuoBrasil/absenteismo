@@ -4,7 +4,8 @@
  * Origem: nf-mediquo/apps-script/03_Http.gs. Mudou: registro de ações deste produto com o papel
  * exigido de cada uma (Incremento 2: cadastro de colaboradores; Incremento 3: envio e agenda do
  * colaborador; Incremento 5: registro da leitura do atestado; Incremento 6: frente da médica, parecer,
- * abertura de arquivos e encerramento de caso pelo admin), versão do backend no ping, endereço da página no envelope (a sessão fica presa
+ * abertura de arquivos e encerramento de caso pelo admin; Incremento 7: painel do RH e do admin,
+ * avisos e linha de base), versão do backend no ping, endereço da página no envelope (a sessão fica presa
  * a ele), papel e empresa no log técnico de toda ação e falha de sistema também na aba Falhas.
  *
  * POST (corpo JSON, enviado como text/plain pelo navegador para evitar preflight CORS):
@@ -122,6 +123,8 @@ const obterAcoes = () => Object.freeze({
   'colab.agendar': { executar: acaoColabAgendar, sessao: REQUISITOS.COLABORADOR },
   'colab.remarcar': { executar: acaoColabRemarcar, sessao: REQUISITOS.COLABORADOR },
   'colab.cancelar': { executar: acaoColabCancelar, sessao: REQUISITOS.COLABORADOR },
+  'gestao.painel': { executar: acaoGestaoPainel, sessao: REQUISITOS.GESTAO },
+  'gestao.avisoResolver': { executar: acaoGestaoAvisoResolver, sessao: REQUISITOS.GESTAO },
   'gestao.aparencia': { executar: acaoGestaoAparencia, sessao: REQUISITOS.GESTAO },
   'gestao.colaboradores': { executar: acaoGestaoColaboradores, sessao: REQUISITOS.GESTAO },
   'gestao.colaboradorSalvar': { executar: acaoGestaoColaboradorSalvar, sessao: REQUISITOS.GESTAO },
@@ -144,6 +147,7 @@ const obterAcoes = () => Object.freeze({
   'admin.desbloquear': { executar: acaoAdminDesbloquear, sessao: REQUISITOS.ADMIN },
   'admin.encerrarSessoes': { executar: acaoAdminEncerrarSessoes, sessao: REQUISITOS.ADMIN },
   'admin.encerrarCaso': { executar: acaoAdminEncerrarCaso, sessao: REQUISITOS.ADMIN },
+  'admin.linhaBase': { executar: acaoAdminLinhaBase, sessao: REQUISITOS.ADMIN },
   'admin.versao': { executar: acaoAdminVersao, sessao: REQUISITOS.ADMIN },
   'admin.testarFalha': { executar: acaoAdminTestarFalha, sessao: REQUISITOS.ADMIN },
 });

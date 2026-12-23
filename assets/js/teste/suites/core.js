@@ -31,7 +31,7 @@ const semConsole = async (executar) => {
 export const suiteLogger = suite('Logger', [
   ['Mascara CPF, telefone e CNPJ', () => {
     afirmarIgual(maskSensitive('CPF 123.456.789-09'), 'CPF 12*******09', 'CPF');
-    afirmarIgual(maskSensitive('tel 34997758727'), 'tel 34*******27', 'telefone');
+    afirmarIgual(maskSensitive('tel 34900000001'), 'tel 34*******01', 'telefone');
   }],
   ['Não mascara CID: por isso nenhum valor lido vai para log', () => {
     afirmarIgual(maskSensitive('CID M54.5'), 'CID M54.5', 'CID passa');

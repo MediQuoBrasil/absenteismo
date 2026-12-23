@@ -44,7 +44,7 @@ const parametrosPadrao = () => ([
   [CHAVES_CONFIG.raizTesteId, '', 'ID da pasta do modo teste (criada pela instalação)'],
   [CHAVES_CONFIG.webAppUrl, '', 'URL /exec do Web App (Implantar → Gerenciar implantações). Usada para conferir a versão'],
   [CHAVES_CONFIG.testeAtivo, 'nao', 'sim = modo teste: planilhas e pasta de teste, WhatsApp e consultas só para teste.telefones'],
-  [CHAVES_CONFIG.testeTelefones, '', 'Celulares do modo teste, com DDD, separados por ; (ex.: 34997758727)'],
+  [CHAVES_CONFIG.testeTelefones, '', 'Celulares do modo teste, com DDD, separados por ; (ex.: 34900000001)'],
   [CHAVES_CONFIG.pausaLembretes, 'nao', 'sim = nenhum lembrete sai (vale na hora, sem apagar gatilho)'],
   [CHAVES_CONFIG.pausaReconciliacao, 'nao', 'sim = a reconciliação com o AgendaZap não roda'],
   [CHAVES_CONFIG.agendaAntecedencia, '60', 'Agenda: horário mais próximo, em minutos a partir de agora'],

@@ -11,6 +11,7 @@
  * escala de envios, horário, resultado do envio, idempotência), fechamento do dia, simulação e
  * verificação. Incremento 5: leitura do atestado, tipo, autenticidade e Médicos MediQuo, em
  * 95_TestesLeitura.gs (chamadas daqui). Incremento 6: frente da médica e parecer, em 96_TestesMedica.gs.
+ * Incremento 7: painel do RH e do admin, avisos e linha de base, em 97_TestesPainel.gs.
  *
  * Como rodar: no editor, selecione `testarTudo` e clique em Executar. O registro mostra cada falha
  * e o resumo; se algo falhar, a execução termina com erro (vermelha em "Execuções").
@@ -216,12 +217,12 @@ const testesTexto = () => rodarSuite('Texto e telefone', [
     afirmarIgual(normalizarNomeComparacao(' José  da Silva '), 'JOSE DA SILVA', 'nome');
   }],
   ['Celular com WhatsApp (D14)', () => {
-    afirmarIgual(celularValido('34997758727'), true, 'celular');
+    afirmarIgual(celularValido('34900000001'), true, 'celular');
     afirmarIgual(celularValido('3433334444'), false, '10 dígitos (fixo)');
-    afirmarIgual(celularValido('20997758727'), false, 'DDD 20 não existe');
-    afirmarIgual(celularValido('34897758727'), false, 'sem 9 depois do DDD');
-    afirmarIgual(telefoneE164('34997758727'), '5534997758727', 'E.164');
-    afirmarIgual(mascararTelefone('34997758727'), '(34) •••••-8727', 'máscara');
+    afirmarIgual(celularValido('20900000001'), false, 'DDD 20 não existe');
+    afirmarIgual(celularValido('34800000001'), false, 'sem 9 depois do DDD');
+    afirmarIgual(telefoneE164('34900000001'), '5534900000001', 'E.164');
+    afirmarIgual(mascararTelefone('34900000001'), '(34) •••••-0001', 'máscara');
   }],
   ['CPF', () => {
     afirmarIgual(cpfValido('12345678909'), true, 'válido');
@@ -299,8 +300,8 @@ const testesConfig = () => {
     }],
     ['Modo teste exige telefones', () => {
       invalida(trocarParametro(configBrutaTeste(), C.testeAtivo, 'sim'), 'sem telefones');
-      const ok = trocarParametro(trocarParametro(configBrutaTeste(), C.testeAtivo, 'sim'), C.testeTelefones, '34997758727; 31 99999-0000');
-      afirmarIgual(validarConfig(ok).teste.telefones.join(','), '34997758727,31999990000', 'telefones');
+      const ok = trocarParametro(trocarParametro(configBrutaTeste(), C.testeAtivo, 'sim'), C.testeTelefones, '34900000001; 31 99999-0000');
+      afirmarIgual(validarConfig(ok).teste.telefones.join(','), '34900000001,31999990000', 'telefones');
     }],
     ['Chave repetida e empresas inválidas → ConfigError', () => {
       const base = configBrutaTeste();
@@ -317,7 +318,7 @@ const testesConfig = () => {
 const testesModoTeste = () => rodarSuite('Modo teste', [
   ['Ligar o modo troca os IDs (D21)', () => {
     const producao = configTeste();
-    const teste = configTeste({ teste: { ativo: true, telefones: ['34997758727'] } });
+    const teste = configTeste({ teste: { ativo: true, telefones: ['34900000001'] } });
     afirmarIgual(idsDoModo(producao).estadoId, IDS_TESTE.ESTADO, 'estado produção');
     afirmarIgual(idsDoModo(teste).estadoId, IDS_TESTE.ESTADO_TESTE, 'estado teste');
     afirmarIgual(idsDoModo(teste).raizId, IDS_TESTE.RAIZ_TESTE, 'raiz teste');
@@ -325,8 +326,8 @@ const testesModoTeste = () => rodarSuite('Modo teste', [
     afirmarIgual(idLogsDoAno(producao, 2030), null, 'ano sem planilha');
   }],
   ['Telefones fora da lista não recebem nada no teste', () => {
-    const teste = configTeste({ teste: { ativo: true, telefones: ['34997758727'] } });
-    afirmarIgual(telefonePermitidoNoModo(teste, '34997758727'), true, 'da lista');
+    const teste = configTeste({ teste: { ativo: true, telefones: ['34900000001'] } });
+    afirmarIgual(telefonePermitidoNoModo(teste, '34900000001'), true, 'da lista');
     afirmarIgual(telefonePermitidoNoModo(teste, '31999990000'), false, 'fora da lista');
     afirmarIgual(telefonePermitidoNoModo(configTeste(), '31999990000'), true, 'produção');
   }],
@@ -1040,7 +1041,7 @@ const testesColaboradoresIndice = () => rodarSuite('Índice de colaboradores par
     afirmarIgual(JSON.stringify(indice), `{"01234567890":2,"${CPFS_TESTE.RH_A}":4}`, 'índice');
   }],
   ['Linha → colaborador para o login (nascimento em ISO, ativo sim/nao)', () => {
-    const c = colaboradorDaLinha(['c1', 'empresa-a', '01234567890', ' Marina  Alves ', '05/03/1990', '34997758727', 'Centro', 'sim']);
+    const c = colaboradorDaLinha(['c1', 'empresa-a', '01234567890', ' Marina  Alves ', '05/03/1990', '34900000001', 'Centro', 'sim']);
     afirmarIgual(`${c.id}|${c.cpf}|${c.nome}|${c.nascimento}|${c.ativo}`, 'c1|01234567890|Marina Alves|1990-03-05|true', 'colaborador');
     afirmarIgual(colaboradorDaLinha(['c1', 'empresa-a', '01234567890', 'X', '05/03/1990', '', '', 'nao']).ativo, false, 'inativo');
   }],
@@ -1097,7 +1098,7 @@ const entradaTeste = (linha, c = {}) => ({
   nome: c.nome ?? 'Marina Alves',
   cpf: c.cpf ?? CPFS_TESTE.COLAB,
   nascimento: c.nascimento ?? '05/03/1990',
-  telefone: c.telefone ?? '34997758727',
+  telefone: c.telefone ?? '34900000001',
   unidade: c.unidade ?? 'Centro',
 });
 
@@ -1110,7 +1111,7 @@ const registroTeste = (c = {}) => registroColaboradorDaLinha({
   linha: c.linha ?? 2,
   valores: [
     c.id ?? 'c1', c.empresa ?? 'empresa-a', c.cpf ?? CPFS_TESTE.COLAB, c.nome ?? 'Marina Alves', c.nascimento ?? '05/03/1990',
-    c.telefone ?? '34997758727', c.unidade ?? 'Centro', c.ativo === false ? 'nao' : 'sim',
+    c.telefone ?? '34900000001', c.unidade ?? 'Centro', c.ativo === false ? 'nao' : 'sim',
     JSON.stringify(c.periodos ?? [{ de: '2026-12-01', ate: c.ativo === false ? '2026-12-20' : null }]), '', '', '',
   ],
 });
@@ -1166,13 +1167,13 @@ const testesCadastroRegras = () => {
       afirmarIgual(erro({ cpf: '' }, 'cpf'), 'CPF vazio', 'vazio');
     }],
     ['Telefone: celular com WhatsApp; fixo, 55 na frente, DDD e 9 com mensagem própria', () => {
-      afirmarIgual(validar({ telefone: '(34) 99775-8727' }).dados.telefone, '34997758727', 'formatado');
-      afirmarIgual(validarCamposColaborador({ ...entradaTeste(2), telefone: 34997758727 }, unidades, HOJE_TESTE).dados.telefone, '34997758727', 'número');
+      afirmarIgual(validar({ telefone: '(34) 90000-0001' }).dados.telefone, '34900000001', 'formatado');
+      afirmarIgual(validarCamposColaborador({ ...entradaTeste(2), telefone: 34900000001 }, unidades, HOJE_TESTE).dados.telefone, '34900000001', 'número');
       afirmarIgual(/telefone fixo/.test(erro({ telefone: '3432221111' }, 'telefone')), true, 'fixo');
-      afirmarIgual(/55 do começo/.test(erro({ telefone: '5534997758727' }, 'telefone')), true, '55');
-      afirmarIgual(erro({ telefone: '20997758727' }, 'telefone'), 'DDD 20 não existe', 'DDD');
-      afirmarIgual(/9 depois do DDD/.test(erro({ telefone: '34897758727' }, 'telefone')), true, '9');
-      afirmarIgual(/11 números/.test(erro({ telefone: '349977587' }, 'telefone')), true, 'curto');
+      afirmarIgual(/55 do começo/.test(erro({ telefone: '5534900000001' }, 'telefone')), true, '55');
+      afirmarIgual(erro({ telefone: '20900000001' }, 'telefone'), 'DDD 20 não existe', 'DDD');
+      afirmarIgual(/9 depois do DDD/.test(erro({ telefone: '34800000001' }, 'telefone')), true, '9');
+      afirmarIgual(/11 números/.test(erro({ telefone: '349000000' }, 'telefone')), true, 'curto');
     }],
     ['Data: dd/mm/aaaa, aaaa-mm-dd (célula de data do .xlsx) e idade plausível', () => {
       afirmarIgual(validar({ nascimento: '5/3/1990' }).dados.nascimento, '1990-03-05', 'sem zero');
@@ -1210,7 +1211,7 @@ const testesCadastroRegras = () => {
         id: 'c1',
         empresa: 'empresa-a',
         dados: {
-          nome: '=HYPERLINK("x")', cpf: '01234567890', nascimento: '1990-03-05', telefone: '34997758727', unidade: 'Centro',
+          nome: '=HYPERLINK("x")', cpf: '01234567890', nascimento: '1990-03-05', telefone: '34900000001', unidade: 'Centro',
         },
         ativo: true,
         periodos: [],
@@ -1218,7 +1219,7 @@ const testesCadastroRegras = () => {
         instante: Date.UTC(2027, 0, 4),
         autor: 'RH: Ana',
       });
-      afirmarIgual(`${v[2]}|${v[4]}|${v[5]}|${v[7]}`, "'01234567890|'05/03/1990|'34997758727|sim", 'texto');
+      afirmarIgual(`${v[2]}|${v[4]}|${v[5]}|${v[7]}`, "'01234567890|'05/03/1990|'34900000001|sim", 'texto');
       afirmarIgual(v[3], '\'=HYPERLINK("x")', 'fórmula');
     }],
     ['Lido da aba: CPF como número e data como texto; tela sem dados de outra coluna', () => {
@@ -1553,10 +1554,10 @@ const testesReconciliacao = () => {
     idAz: '1', hashAz: 'h1', situacao: 'ATIVO', chave: '', cancelamentoPendente: '', origem: 'SISTEMA', criadoEm: T_INC3, encerradoEm: null, ...c,
   });
   const dele = (c = {}) => ({
-    empresa: 'empresa-a', id: '1', hash: 'h1', dataHora: '2027-01-05 09:30', cancelado: false, telefone: '5534997758727', servico: 1944, ...c,
+    empresa: 'empresa-a', id: '1', hash: 'h1', dataHora: '2027-01-05 09:30', cancelado: false, telefone: '5534900000001', servico: 1944, ...c,
   });
   const colaboradores = [
-    { id: 'c1', empresa: 'empresa-a', telefone: '34997758727', ativo: true }, { id: 'c2', empresa: 'empresa-a', telefone: '34991112222', ativo: true },
+    { id: 'c1', empresa: 'empresa-a', telefone: '34900000001', ativo: true }, { id: 'c2', empresa: 'empresa-a', telefone: '34991112222', ativo: true },
   ];
   const planejar = (nossos, deles, comPendencia = []) => planejarReconciliacao({
     nossos, deles, colaboradores, comPendencia: new Set(comPendencia), janela,
@@ -1587,9 +1588,9 @@ const testesReconciliacao = () => {
     }],
     ['Item da lista vira a forma interna (data sem segundos, telefone só dígitos)', () => {
       const a = agendamentoAzDaLista({
-        id: 10, hash: 'x', data_inicio: '2027-01-05 09:30:00', cancelado: 'S', cliente: { telefone: '+55 34 99775-8727' }, servico: { id: 1944 },
+        id: 10, hash: 'x', data_inicio: '2027-01-05 09:30:00', cancelado: 'S', cliente: { telefone: '+55 34 90000-0001' }, servico: { id: 1944 },
       }, 'empresa-a');
-      afirmarIgual(`${a.dataHora}|${a.cancelado}|${a.telefone}|${a.servico}`, '2027-01-05 09:30|true|5534997758727|1944', 'forma');
+      afirmarIgual(`${a.dataHora}|${a.cancelado}|${a.telefone}|${a.servico}`, '2027-01-05 09:30|true|5534900000001|1944', 'forma');
       afirmarIgual(dataHoraFiltroAz(T_INC3), '04/01/2027 08:00', 'filtro do AgendaZap');
     }],
   ]);
@@ -1920,7 +1921,7 @@ const executarTestes = () => {
     ...testesUnidades(), ...testesCadastroRegras(), ...testesImportacao(), ...testesCadastroManual(),
     ...testesCasos(), ...testesAgendaColaborador(), ...testesEnvio(), ...testesReconciliacao(), ...testesConfigIncremento3(),
     ...testesSuporteEHttpColaborador(), ...testesAlertas(), ...testesPlanoLembretes(), ...testesFilaLembretes(),
-    ...testesIncremento5(), ...testesIncremento6(),
+    ...testesIncremento5(), ...testesIncremento6(), ...testesIncremento7(),
   ];
   const falhas = resultados.filter((r) => !r.ok);
   return { resultados, falhas, resumo: `${resultados.length - falhas.length}/${resultados.length} testes passaram` };

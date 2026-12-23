@@ -297,7 +297,7 @@ const testesPainelMedica = () => {
     ['Sem CPF, nascimento, token ou arquivo; idade e telefone para a equipe', () => {
       const json = JSON.stringify(lista);
       afirmarIgual(json.includes(CPFS_TESTE.COLAB) || json.includes('1990-03-05') || json.includes('arquivoId') || json.includes('sha256'), false, 'sem dado de login');
-      afirmarIgual(`${lista.colaboradores[0].idade}|${lista.colaboradores[0].telefone}`, '36|(34) 99775-8727', 'idade e telefone');
+      afirmarIgual(`${lista.colaboradores[0].idade}|${lista.colaboradores[0].telefone}`, '36|(34) 90000-0001', 'idade e telefone');
     }],
     ['Últimos 12 meses mais os casos em andamento; parecer vigente; lembretes', () => {
       afirmarIgual(lista.casos.map((c) => c.id).sort().join(), 'k1,k3,k9', '12 meses + aberto antigo');
@@ -325,7 +325,7 @@ const testesPainelMedica = () => {
       afirmarIgual(idadeEm('1990-01-06', '2027-01-05'), 36, 'antes do aniversário');
       afirmarIgual(idadeEm('1990-01-05', '2027-01-05'), 37, 'no aniversário');
       afirmarIgual(idadeEm('', '2027-01-05'), null, 'sem data');
-      afirmarIgual(telefoneParaTela('34997758727'), '(34) 99775-8727', 'telefone');
+      afirmarIgual(telefoneParaTela('34900000001'), '(34) 90000-0001', 'telefone');
     }],
     ['Abertura: o RH só vê a versão vigente do parecer', () => {
       const p = [{ versao: 1, vigente: false, arquivoId: 'a' }, { versao: 2, vigente: true, arquivoId: 'b' }];

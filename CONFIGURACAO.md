@@ -16,27 +16,32 @@ Passo a passo para quem não programa. Tudo se faz pelo navegador: editor do App
 3. Volte ao **Editor** (`< >`). Cole o conteúdo de `apps-script/appsscript.json` no arquivo `appsscript.json`.
 4. Crie um arquivo de script (**+ → Script**) para cada `.gs` da pasta `apps-script/`, **com o mesmo nome** (sem o `.gs`; o editor acrescenta) e **nesta ordem**, colando o conteúdo de cada um. Apague o `Código.gs` que vem vazio.
 
-| Arquivo | Incremento 0 | Incremento 1 | Incremento 2 | Incremento 3 | Incremento 4 | Incremento 5 |
-|---|---|---|---|---|---|---|
-| 00_Config, 01_Cache, 02_Lock, 03_Http, 04_Erros, 05_Texto, 06_Cripto, 07_ModoTeste, 08_Estado, 09_Escopo | novos | alterados: 00, 03, 04, 05, 09 | alterados: 00, 03, 04 | alterados: 00, 03, 04, 05, 09 | alterado: 00 | alterados: 00, 03 |
-| 10_Acessos, 11_Auth, 12_Bloqueio, 13_Sessao, 14_Empresas | — | **novos** | alterados: 10, 11, 14 | alterados: 11, 14 | — | — |
-| 20_Colaboradores | — | **novo** | alterado | — | — | — |
-| 21_Importacao | — | — | **novo** | — | — | — |
-| 30_Casos, 31_Envio | — | — | — | **novos** | — | alterado: 31 |
-| 32_Leitura, 33_Autenticidade, 34_MedicosMediQuo | — | — | — | — | — | **novos** |
-| 35_Plataformas | novo | — | — | alterado | — | — |
-| 36_RegrasAtestado (gerado, não edite) | — | — | — | — | — | **novo** |
-| 40_Drive | — | — | — | **novo** | — | — |
-| 50_Fila, 52_Lembretes | — | — | — | — | **novos** | — |
-| 51_AgendaZap | novo | — | — | alterado | — | — |
-| 53_Agenda, 54_Reconciliacao | — | — | — | **novos** | — | — |
-| 60_Avisos | — | — | **novo** | alterado | alterado | — |
-| 70_LogNegocio, 71_LogTecnico, 72_LogCliente | novos | alterado: 72 | — | — | — | — |
-| 80_Gatilhos, 81_Menu, 82_Instalacao, 83_Verificacao, 84_Versao | novos | alterados: todos | alterados: 83, 84 | alterados: todos | alterados: 80, 82, 83, 84 | alterados: 80, 83, 84 |
-| 90_Testes, 91_TestesIntegracao, 92_Suporte, 93_Diagnostico, 94_Cid11 | novos (menos 92) | alterado: 90 | alterado: 90 | **novo: 92**; alterado: 90 | alterados: 90, 92 | alterados: 90, 92 |
-| 95_TestesLeitura | — | — | — | — | — | **novo** |
+| Arquivo | Criado no | Alterado depois |
+|---|---|---|
+| 00_Config, 01_Cache, 02_Lock, 03_Http, 04_Erros, 05_Texto, 06_Cripto, 07_ModoTeste, 08_Estado, 09_Escopo | 0 | 00 e 03: em quase todos; 04: 1, 2, 3, 6; 05: 1, 3, 7; 09: 1, 3 |
+| 10_Acessos, 11_Auth, 12_Bloqueio, 13_Sessao, 14_Empresas | 1 | 10: 2; 11: 2, 3, 6; 14: 2, 3 |
+| 20_Colaboradores | 1 | 2 |
+| 21_Importacao | 2 | — |
+| 30_Casos, 31_Envio | 3 | 31: 5 |
+| 32_Leitura, 33_Autenticidade, 34_MedicosMediQuo, 36_RegrasAtestado (gerado, não edite) | 5 | 33: 6 |
+| 35_Plataformas | 0 | 3 |
+| 37_AcoesCaso, 38_ConferenciaMedica | 6 | — |
+| 40_Drive | 3 | — |
+| 41_Parecer, 42_Abertura | 6 | — |
+| 50_Fila, 52_Lembretes | 4 | 52: 6 |
+| 51_AgendaZap | 0 | 3 |
+| 53_Agenda, 54_Reconciliacao | 3 | — |
+| 60_Avisos | 2 | 3, 4, 7 |
+| 61_Painel | 6 | 7 |
+| **62_LinhaBase** | **7** | — |
+| 70_LogNegocio, 71_LogTecnico, 72_LogCliente | 0 | 72: 1 |
+| 80_Gatilhos, 81_Menu, 82_Instalacao, 83_Verificacao, 84_Versao | 0 | 84: todos; 83: quase todos; 82: 1, 3, 4, 7; 80: 1, 3, 4, 5; 81: 1, 3 |
+| 90_Testes, 91_TestesIntegracao, 92_Suporte, 93_Diagnostico, 94_Cid11 | 0 (92 no 3) | 90: todos; 92: 4, 5 |
+| 95_TestesLeitura, 96_TestesMedica, **97_TestesPainel** | 5, 6, **7** | 96: 7 |
 
-São **45 arquivos `.gs`**. Num incremento, crie só os novos e substitua o conteúdo inteiro dos alterados. Se faltar algum, o `verificarSistema` aponta qual.
+No **Incremento 7**: novos `62_LinhaBase` e `97_TestesPainel`; alterados `00_Config`, `03_Http`, `05_Texto`, `60_Avisos`, `61_Painel`, `82_Instalacao`, `83_Verificacao`, `84_Versao`, `90_Testes` e `96_TestesMedica`.
+
+São **53 arquivos `.gs`**. Num incremento, crie só os novos e substitua o conteúdo inteiro dos alterados. Se faltar algum, o `verificarSistema` aponta qual.
 
 ## 3. Propriedades do script (segredos)
 
@@ -142,10 +147,26 @@ O cadastro de colaboradores só aceita unidades desta aba (Incremento 2). Uma li
 | Empresa | ID da empresa da aba Empresas |
 | Nome | como o RH escreve na planilha (ex.: `Centro`). A comparação ignora acento, maiúsculas e espaços a mais; o cadastro grava o nome desta coluna |
 | Ativa | `sim` ou `nao`. Unidade inativa não recebe cadastro novo (a planilha mostra o erro na linha) |
-| Início no produto | `dd/mm/aaaa` em que a unidade entrou no produto (usado no dashboard, Incremento 7). Pode ficar vazio por enquanto |
+| Início no produto | `dd/mm/aaaa` em que a unidade entrou no produto. O dashboard marca a "entrada" e só compara com a linha de base a partir dessa data. Vazio: a unidade aparece como "início no produto não informado" e conta todo o período |
 
 - Cada empresa ativa precisa de pelo menos uma unidade ativa; sem isso o **Verificar sistema** mostra ⚠️ e o cadastro recusa todas as linhas.
 - Linha com empresa desconhecida, nome vazio, `ativa` fora de `sim`/`nao` ou repetida na mesma empresa é ignorada e aparece como ⚠️ com o número da linha.
+
+### Linha de base (aba LinhaBase)
+
+Usada no dashboard desde o Incremento 7 ("Linha de base × operação", o indicador principal da POC). Só o **número de atestados** de cada mês (ou semana) **antes** da entrada da unidade no produto, já sem as declarações de comparecimento. Sem dias, CID ou nomes. Uma linha por período:
+
+| Coluna | O que vai |
+|---|---|
+| Empresa | ID da empresa da aba Empresas |
+| Unidade | nome de uma unidade da empresa na aba Unidades (sem diferença de acento ou maiúsculas) |
+| Tipo | `mes` ou `semana` |
+| Período | mês: `2026-07` (ou `07/2026`; se a planilha converter em data, vale o mês dela). Semana: a data de início, `dd/mm/aaaa` |
+| Atestados | número inteiro, 0 ou mais |
+| Colaboradores (opcional) | quantos colaboradores a unidade tinha no período. Se **todos** os períodos daquele tipo tiverem o número, a comparação é por 100 colaboradores; senão, pelo número bruto |
+
+- O mais simples é preencher pela tela do admin (**Linha de base**: incluir, editar, remover), que confere os campos, grava o período como texto e registra cada mudança no log, com o valor anterior. Pela planilha também vale, com **Recarregar configuração** depois.
+- O dashboard calcula média e mediana por unidade, separadas para mês e semana. Linha errada ou repetida (mesma empresa, unidade, tipo e período) fica de fora e aparece como ⚠️ no **Verificar sistema**, com o número da linha.
 
 ### Textos ao colaborador (aba Textos)
 
@@ -276,6 +297,8 @@ Registrados aqui para que fiquem visíveis a quem opera o sistema.
 - **Leitura no celular do colaborador (Incremento 5):** o pdf.js (~1 MB) é baixado quando a tela de envio aparece; o Tesseract (~10 MB, guardado pelo navegador) só quando uma página não tem texto digital. Em 4G fraco, a leitura rápida pode não terminar em 2 s: o PDF segue sem indício, e a leitura completa continua enquanto a pessoa agenda. Se a aba fechar antes, o caso fica com "leitura pendente", para a médica. Os campos lidos no navegador são "informados pelo navegador": o servidor valida formato e faixa e nunca decide nada sozinho com eles.
 - **Autenticidade da Mevo sem diagnóstico registrado:** a validação pelo token segue o contrato publicado do validar.iti.gov.br (`TESTE.md`, 5.4). Se a Mevo responder diferente, o resultado fica `NAO_CONFERIDO` com o motivo (nunca `DIVERGENTE` por resposta fora do formato), e a médica confere. A comparação do SHA-256 parte do princípio de que a plataforma devolve o mesmo arquivo assinado; o diagnóstico confirma.
 - **Código de acesso da Mevo no cache:** quando a plataforma está fora do ar, as chaves (token e código de acesso) ficam até 6 h no cache do script, para as novas tentativas; nunca na planilha nem em log.
+- **Dashboard no navegador (Incremento 7):** o RH e o admin recebem a lista de casos da empresa (últimos 12 meses, mais os em andamento; "Ver anteriores" traz todos) e os indicadores são calculados na tela, sem nova chamada. A lista do RH vem sem o que é da conferência da médica (motivo e camadas da autenticidade, alertas de leitura, indício e tipo lido), e divergente sem parecer chega como "em análise pela médica". Recorrência e INSS olham janelas de 60 dias que podem começar antes do período: com o padrão de 12 meses, o começo da janela mais antiga pode faltar até "Ver anteriores".
+- **Capítulos da CID-11 sem a tabela da OMS (Incremento 7):** enquanto a tabela estática em português (D6) não existir, "Principais motivos" agrupa pelo capítulo da CID-11 tirado do próprio código (CID-11 pelo primeiro caractere; CID-10 por faixa de códigos, aproximada no nível do capítulo). "Atenção ao INSS" compara a categoria-raiz (código antes do ponto) dentro da mesma classificação.
 - **Cota de gatilhos (Incremento 4):** `gatilhoLembretes` roda a cada minuto. Fora das 09:00–12:00, ou sem nada a enviar, cada execução dura menos de um segundo; com lembretes, uma execução espera os 30 s entre os dois envios do minuto. Uma conta Google comum tem 90 min de gatilho por dia (Google Workspace: 6 h): até cerca de 150 lembretes por dia ficam abaixo desse limite numa conta comum. A conta própria do produto (passo 1) não divide a cota com o Portal de NF.
 - **Endereços legíveis (D28):** decidido em 22/12/2026. Os códigos de endereço são palavras (`/colaborador`, `/rh`), não sequências aleatórias. Quem digitar um endereço comum vê a logo e as cores da empresa dona dele, e pode concluir que ela é cliente. O login continua exigindo CPF e nascimento de alguém daquela empresa, e nenhum dado aparece antes do login. Para voltar ao endereço difícil de adivinhar, basta trocar a célula por uma sequência aleatória de 16 ou mais caracteres.
 - **Verificação da assinatura no navegador da médica (Incremento 6):** o PKI.js confere a integridade do PDF e sobe a cadeia até uma das raízes da ICP-Brasil publicadas em `assets/icp/` (pacote de ACs do ITI). Não consulta revogação (LCR/OCSP) e, quando a assinatura não traz a data (`signingTime`, caso da Mevo), não confere a validade do certificado nessa data: o motivo diz isso. "Conferido" pela assinatura só sai com assinatura íntegra, cadeia ICP-Brasil fechada e assinatura cobrindo o arquivo inteiro; o resto fica com a médica.

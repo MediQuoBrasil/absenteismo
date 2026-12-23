@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 /**
- * @file Hash CSP do import map inline das páginas que leem PDF (`index.html`, `saude/index.html` e
- * `teste/index.html`).
+ * @file Hash CSP do import map inline das páginas que leem PDF (`index.html`, `saude/index.html`,
+ * `admin/index.html` e `teste/index.html`).
  *
- * Origem: nf-mediquo/tools/import-map-hash.mjs. Mudou: confere as três páginas (o import map tem de
- * ser idêntico nas três, para um único hash no `vercel.json`) e, com `--conferir`, falha se o hash
+ * Origem: nf-mediquo/tools/import-map-hash.mjs. Mudou: confere as quatro páginas (o import map tem de
+ * ser idêntico nelas, para um único hash no `vercel.json`; `admin/` entrou no Incremento 7) e, com `--conferir`, falha se o hash
  * do `vercel.json` estiver diferente.
  *
  * Uso: `node tools/import-map-hash.mjs` (imprime o hash) ou `node tools/import-map-hash.mjs --conferir`.
@@ -24,10 +24,10 @@ const hashDe = (pagina) => {
   return `'sha256-${createHash('sha256').update(achado[1], 'utf8').digest('base64')}'`;
 };
 
-const hashes = ['index.html', 'saude/index.html', 'teste/index.html'].map(hashDe);
+const hashes = ['index.html', 'saude/index.html', 'admin/index.html', 'teste/index.html'].map(hashDe);
 if (hashes.some((h) => h !== hashes[0])) {
   // eslint-disable-next-line no-console
-  console.error('O import map de index.html, saude/index.html e teste/index.html precisa ser o mesmo');
+  console.error('O import map de index.html, saude/index.html, admin/index.html e teste/index.html precisa ser o mesmo');
   process.exit(1);
 }
 if (process.argv.includes('--conferir')) {

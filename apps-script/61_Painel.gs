@@ -1,20 +1,28 @@
 /**
- * @file Lista do painel por empresa e as ações da frente da médica que a usam (especificação 2.4, 3.2
- * e 5; prompt 9 e 12; D5, D9, D22).
+ * @file Lista do painel por empresa e as ações que a usam (especificação 2.4, 3.1, 3.2 e 5; prompt 6.3
+ * a 6.5, 9 e 12; D5, D7, D9, D22).
  *
- * Uma lista por empresa (colaboradores e casos, com o que as telas da médica precisam), montada no
- * servidor e filtrada na memória do navegador. A médica combina as listas das empresas no navegador
- * (`saude.painel`); o RH (Incremento 7) usa a da própria empresa. Sem CPF nem nascimento (D22): a
- * idade vai calculada. "Emitido por médico da MediQuo?" e os valores corrigidos pela médica são
+ * Uma lista por empresa (colaboradores e casos, com o que as telas precisam), montada no servidor e
+ * filtrada na memória do navegador. A médica combina as listas das empresas no navegador
+ * (`saude.painel`); o RH e o admin usam `gestao.painel` (Incremento 7): o RH, só a da própria
+ * empresa, sem o que é da conferência da médica (motivo e camadas da autenticidade, alertas de
+ * leitura, indício e tipo lido) e com `DIVERGENTE` sem parecer como `EM_ANALISE` ("em análise pela
+ * médica", 6.3); o admin, a lista inteira de uma empresa ou de todas. Sem CPF nem nascimento (D22):
+ * a idade vai calculada. "Emitido por médico da MediQuo?" e os valores corrigidos pela médica são
  * calculados aqui, nunca gravados. "Aguardando parecer" e "Faltou" são etiquetas que a tela calcula
- * (D9) com a consulta e o último agendamento de cada caso.
+ * (D9) com a consulta e o último agendamento de cada caso. Os indicadores do dashboard também são
+ * calculados no navegador (`assets/js/painel/indicadores.js`), com os períodos de atividade de cada
+ * colaborador (Incremento 7, lista versão 2) e a linha de base da configuração.
  *
  * Cache (escopo Script, D5, risco aceito): `lista:{empresa}` comprimida (gzip) e fatiada em partes de
  * até 90 KB, por 6 h, válida só com a versão `lista:ver:{empresa}`, trocada a cada gravação da
  * empresa (casos, cadastro, fechamento do dia dos lembretes) e removida por instalar e recarregar a
  * configuração. A versão é lida antes das abas; `null` no get é caminho esperado (monta da planilha).
- * Acima de 10 partes a lista segue sem cache (log técnico). Padrão: casos enviados nos últimos 12
- * meses, mais todos os casos em andamento; os anteriores sob demanda (`{todos: true}`, sem cache).
+ * Lista em cache com outro formato (`v`) também é montada de novo. Acima de 10 partes a lista segue
+ * sem cache (log técnico). Padrão: casos enviados nos últimos 12 meses, mais todos os casos em
+ * andamento; os anteriores sob demanda (`{todos: true}`, sem cache). Avisos e linha de base não
+ * entram no cache: os avisos são lidos da aba a cada `gestao.painel`; a linha de base vem da
+ * configuração.
  *
  * `saude.caso` {caso}: o detalhe de um caso (leitura com método e confiança, camadas da
  * autenticidade, histórico, agendamentos, versões do parecer e os outros casos da pessoa), lido na
@@ -28,7 +36,7 @@ const PAINEL = Object.freeze({
   MESES_PADRAO: 12,
   PREFIXO_LISTA: 'lista:',
   PREFIXO_VERSAO: 'lista:ver:',
-  VERSAO_LISTA: 1,
+  VERSAO_LISTA: 2,
 });
 
 /**
@@ -55,7 +63,7 @@ const idadeEm = (nascimento, hoje) => {
 };
 
 /**
- * Celular para a tela da equipe: `(34) 99775-8727`.
+ * Celular para a tela da equipe: `(34) 90000-0001`.
  * @param {string} digitos
  * @returns {string}
  */
@@ -140,8 +148,21 @@ const casoParaLista = (config, caso, ctx) => {
     parecer: ctx.parecer ? { numero: ctx.parecer.numero, versao: ctx.parecer.versao, emitidoEm: ctx.parecer.emitidoEm } : null,
     encerramento: caso.encerramento ? { motivo: String(caso.encerramento.motivo || ''), em: Number(caso.encerramento.em) || null } : null,
     alertas: alertasDoCaso(caso),
+    pendenteDesde: caso.situacao === SITUACOES_CASO.PENDENTE ? pendenteDesdeDoCaso(caso, ctx.agendamentos) : null,
     versao: caso.versao,
   };
+};
+
+/**
+ * Períodos de atividade para a lista (pura). Cadastro antigo sem período: um período desde a
+ * criação da linha ('' = desde sempre), aberto se a pessoa está ativa.
+ * @param {RegistroColaborador} c
+ * @returns {PeriodoAtividade[]}
+ */
+const periodosParaLista = (c) => {
+  if (c.periodos.length > 0) return c.periodos;
+  if (!c.ativo) return [];
+  return [{ de: lerDataIso(c.valores ? c.valores[9] : ''), ate: null }];
 };
 
 /**
@@ -171,7 +192,13 @@ const montarListaDaEmpresa = (config, empresa, d, agora, desde) => {
     unidades: unidadesDaEmpresa(config, empresa).map((u) => u.nome),
     desde,
     colaboradores: d.colaboradores.map((c) => ({
-      id: c.id, nome: c.nome, unidade: c.unidade, ativo: c.ativo, idade: idadeEm(c.nascimento, hoje), telefone: telefoneParaTela(c.telefone),
+      id: c.id,
+      nome: c.nome,
+      unidade: c.unidade,
+      ativo: c.ativo,
+      idade: idadeEm(c.nascimento, hoje),
+      telefone: telefoneParaTela(c.telefone),
+      periodos: periodosParaLista(c),
     })).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')),
     casos,
   };
@@ -242,7 +269,10 @@ const listasDasEmpresas = (config, empresas, escopo, agora, todos) => {
   const chaveVersao = (e) => `${PAINEL.PREFIXO_VERSAO}${e}`;
   const lidas = cacheLerVarios(empresas.map(chaveVersao));
   const versoes = new Map(empresas.map((e) => [e, lidas[chaveVersao(e)] || cacheNovaVersao(chaveVersao(e), CACHE_LIMITES.TTL_MAX_S)]));
-  const doCache = new Map(empresas.map((e) => [e, cacheLerComprimido(`${PAINEL.PREFIXO_LISTA}${e}`, chaveVersao(e))]));
+  const doCache = new Map(empresas.map((e) => {
+    const lida = cacheLerComprimido(`${PAINEL.PREFIXO_LISTA}${e}`, chaveVersao(e));
+    return [e, lida && lida.v === PAINEL.VERSAO_LISTA ? lida : null];
+  }));
   const faltam = empresas.filter((e) => doCache.get(e) === null);
   if (faltam.length > 0) {
     const dados = lerDadosDasEmpresas(config, faltam, escopo);
@@ -376,5 +406,74 @@ const acaoSaudeCaso = (dados, contexto) => {
       dias: valorEfetivo(c, 'dias').valor,
       parecer: c.parecerVigente,
     })),
+  };
+};
+
+/* ───────────────────────── RH e admin (Incremento 7) ───────────────────────── */
+
+/**
+ * Caso como o RH vê (pura): sem o que é da conferência da médica; tipo só atestado ou declaração
+ * (na dúvida, atestado); `DIVERGENTE` sem parecer vira `EM_ANALISE` (prompt 6.3).
+ * @param {Record<string, any>} caso Da lista.
+ * @returns {Record<string, unknown>}
+ */
+const casoParaRh = (caso) => {
+  const {
+    motivoAutenticidade, origemAutenticidade, alertas, indicio, tipoLido, ...resto
+  } = caso;
+  return {
+    ...resto,
+    tipo: caso.situacao === SITUACOES_CASO.DECLARACAO ? 'declaracao' : 'atestado',
+    autenticidade: caso.autenticidade === 'DIVERGENTE' && !caso.parecer ? 'EM_ANALISE' : caso.autenticidade,
+  };
+};
+
+/**
+ * Lista do painel como o RH vê (pura).
+ * @param {Record<string, any>} lista
+ * @returns {Record<string, unknown>}
+ */
+const listaParaRh = (lista) => ({ ...lista, casos: lista.casos.map(casoParaRh) });
+
+/**
+ * Empresas pedidas no `gestao.painel`: RH, sempre a da sessão; admin, a escolhida ou todas ('*').
+ * @param {ContextoAutenticado} contexto
+ * @param {Record<string, unknown>} dados
+ * @returns {string[]}
+ * @throws {ErroApp} NAO_ENCONTRADO (empresa inexistente).
+ */
+const empresasDoPainel = (contexto, dados) => {
+  const { sessao, config } = contexto;
+  if (sessao.papel !== PAPEIS.RH && dados.empresa === ESCOPO_TODAS) return Object.keys(config.empresas);
+  return [empresaDaGestao(contexto, dados)];
+};
+
+/**
+ * `gestao.painel` {empresa?, todos?}: casos, colaboradores, unidades (com o início no produto),
+ * linha de base e avisos, para o dashboard, os casos e os colaboradores do RH e do admin. 🩺
+ * @param {Record<string, unknown>} dados
+ * @param {ContextoAutenticado} contexto
+ * @returns {Record<string, unknown>}
+ */
+const acaoGestaoPainel = (dados, contexto) => {
+  const { config, sessao, instante } = contexto;
+  const ehRh = sessao.papel === PAPEIS.RH;
+  const empresas = empresasDoPainel(contexto, dados);
+  const escopo = ehRh ? { empresa: sessao.empresa } : { empresa: ESCOPO_TODAS };
+  const todos = dados.todos === true;
+  const listas = listasDasEmpresas(config, empresas, escopo, instante, todos);
+  const filtroAvisos = { papel: sessao.papel, empresa: ehRh || empresas.length === 1 ? empresas[0] : ESCOPO_TODAS };
+  return {
+    agora: instante,
+    desde: todos ? null : desdePadrao(instante),
+    consulta: { duracaoMinutos: config.consulta.duracaoMinutos },
+    empresas: empresas.map((e) => ({
+      id: e,
+      nome: config.empresas[e].nome,
+      unidades: unidadesDaEmpresa(config, e).map((u) => ({ nome: u.nome, ativa: u.ativa, inicio: u.inicio })),
+      linhaBase: linhaBaseDaEmpresa(config, e),
+    })),
+    listas: ehRh ? listas.map(listaParaRh) : listas,
+    avisos: avisosParaTela(lerComEscopo(config, ABAS_ESTADO.AVISOS, escopo), filtroAvisos, instante),
   };
 };

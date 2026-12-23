@@ -68,7 +68,7 @@ export const dataBrParaIso = (texto) => {
 };
 
 /**
- * Máscara progressiva do celular com DDD: `(34) 99775-8727`.
+ * Máscara progressiva do celular com DDD: `(34) 90000-0001`.
  * @param {string} texto
  * @returns {string}
  */

@@ -10,7 +10,8 @@ Cada incremento acrescenta casos às suítes e atualiza a contagem esperada abai
 | 3 · Envio do atestado e agendamento | ✅ 153/153 | ✅ 56/56 |
 | 4 · Lembretes | ✅ 171/171 | ✅ 56/56 (sem casos novos: os lembretes são só do servidor) |
 | 5 · Leitura do atestado, tipo e autenticidade | ✅ 200/200 | ✅ 70/70 |
-| 6 · Frente da médica e parecer em PDF | **✅ 222/222** | **✅ 83/83** |
+| 6 · Frente da médica e parecer em PDF | ✅ 222/222 | ✅ 83/83 |
+| 7 · RH e admin: casos, colaboradores, pareceres, avisos, dashboard e linha de base | **✅ 237/237** | **✅ 103/103** |
 
 ---
 
@@ -110,7 +111,7 @@ Dados de teste: use o **modo teste** (`teste.ativo = sim`), para as sessões, bl
 
 | ID | Empresa | CPF | Nome | Nascimento | Telefone | Unidade | Ativo |
 |---|---|---|---|---|---|---|---|
-| `t1` | ID da empresa (ex.: `koch`) | CPF de teste, 11 números | Nome | `dd/mm/aaaa` | `34997758727` | qualquer | `sim` |
+| `t1` | ID da empresa (ex.: `koch`) | CPF de teste, 11 números | Nome | `dd/mm/aaaa` | `34900000001` | qualquer | `sim` |
 
 4. Menu **Recarregar configuração**: deve dizer "Configuração válida" sem ⚠️ (se aparecer ⚠️, a mensagem diz a linha e o problema).
 
@@ -176,7 +177,7 @@ Monte no Excel ou no Google Sheets (e baixe como .xlsx ou .csv) uma planilha com
 | A | B | C | D | E | F | G |
 |---|---|---|---|---|---|---|
 | Unidade | CPF | | Nome completo | Data de nascimento | Telefone | Observações |
-| Centro | 01234567890 (digite como número: o Excel tira o zero) | | Pessoa Teste Um | 05/03/1990 | 34997758727 | x |
+| Centro | 01234567890 (digite como número: o Excel tira o zero) | | Pessoa Teste Um | 05/03/1990 | 34900000001 | x |
 | norte | 390.533.447-05 | | Pessoa Teste Dois | 21/07/1988 | (34) 99775-1111 | |
 | Centro | 86288366757 | | Telefone Fixo | 01/01/1990 | 3432221111 | |
 | Leste | 73406551076 | | Unidade Fora | 01/01/1990 | 34997750000 | |
@@ -194,7 +195,7 @@ Para o CSV do Excel: **Arquivo → Salvar como → CSV (separado por vírgulas)*
 | 2 | **Escolher a planilha** → a de 2.2 | "Planilha lida. Colunas ignoradas: Observações." e a **Conferência antes de gravar**: Novos **2**, Com erro **5** |
 | 3 | Conferir os motivos, erros primeiro | Linha 4: "Parece telefone fixo…"; linha 5: **Unidade "Leste" não está entre as unidades da empresa**; linha 6: Unidade "Sul" está inativa; linhas 7 e 8: **CPF repetido na planilha (linhas 7 e 8)** |
 | 4 | **Gravar 2 linhas válidas** | "Gravado: 2 novo(s)… 5 linha(s) com erro ficaram de fora" |
-| 5 | Planilha **[TESTE] Absenteísmo · Estado**, aba **Colaboradores** | Duas linhas. CPF **`01234567890` com o zero**; **telefone `34997758727` (a coluna vazia no meio não fez o telefone sumir)**; nascimento `05/03/1990`; unidade `Norte` com N maiúsculo (o nome da configuração); Ativo `sim`; Períodos `[{"de":"…hoje…","ate":null}]`; Atualizado por `RH: {seu nome}` |
+| 5 | Planilha **[TESTE] Absenteísmo · Estado**, aba **Colaboradores** | Duas linhas. CPF **`01234567890` com o zero**; **telefone `34900000001` (a coluna vazia no meio não fez o telefone sumir)**; nascimento `05/03/1990`; unidade `Norte` com N maiúsculo (o nome da configuração); Ativo `sim`; Períodos `[{"de":"…hoje…","ate":null}]`; Atualizado por `RH: {seu nome}` |
 | 6 | Escolher **a mesma planilha de novo** | Conferência: Novos **0**, Sem mudança **2**, Com erro **5** (os mesmos). **Gravar** fica desabilitado. Nenhuma linha nova na aba (**reenvio não duplica**) |
 | 7 | Na planilha do cliente, trocar o telefone da Pessoa Teste Dois, salvar e enviar | Alterados **1**, "Alterado · telefone"; ao gravar, a **mesma linha** da aba muda (nada é incluído) |
 | 8 | `/{código do colaborador}` → entrar com `012.345.678-90` e `05/03/1990` | Entra: "Olá, Pessoa" (o colaborador importado já faz login) |
@@ -396,6 +397,56 @@ Como colaborador de teste (empresa A): enviar `assinado-ficticio.pdf` e agendar 
 ### 6.4 Limpar
 
 1. Cancele as consultas que sobraram pela tela do colaborador.
+2. `teste.ativo = nao` e **Recarregar configuração**, quando terminar.
+
+## Incremento 7 · RH e admin: casos, colaboradores, pareceres, avisos, dashboard e linha de base
+
+Use o **modo teste**, com os casos que sobraram do Incremento 6 (ou envie dois ou três atestados fictícios de `assets/js/teste/pdfs/` com colaboradores de teste de unidades diferentes). O telefone de exemplo passou a ser o fictício `34900000001`: nos testes do navegador, use sempre os celulares da lista `teste.telefones`.
+
+### 7.1 Atualizar
+
+| # | O que fazer | Esperado |
+|---|---|---|
+| 1 | Criar os **2 arquivos novos** (`62_LinhaBase`, `97_TestesPainel`) e substituir o conteúdo dos **10 alterados** (`00_Config`, `03_Http`, `05_Texto`, `60_Avisos`, `61_Painel`, `82_Instalacao`, `83_Verificacao`, `84_Versao`, `90_Testes`, `96_TestesMedica`) | São 53 `.gs` |
+| 2 | Menu **Absenteísmo → Atualizar sistema** | Testes **✅ 237/237** e **✅ Sistema atualizado (versão 0.8.0)** |
+| 3 | **Implantar → Gerenciar implantações → ✏️ → Nova versão** | — |
+| 4 | Menu **Verificar sistema** | Nenhum ❌; **✅ Versão 0.8.0**; os 53 arquivos presentes |
+| 5 | Abrir `https://{endereço da Vercel}/teste/` | **✅ 103/103** e "Frontend 0.8.0". As suítes novas são "Dashboard: indicadores conferidos à mão" e "RH e admin: casos, colaboradores, CID-11 e CSV". O erro no console com `leitura.pdf` continua esperado |
+
+### 7.2 Preparar a linha de base e o início no produto
+
+1. Aba **Unidades** da configuração: preencha **Início no produto** das unidades de teste (ex.: `01/12/2026`).
+2. Aba **LinhaBase**: alguns meses antes da entrada, por unidade (ex.: `koch · Centro · mes · 2026-06 · 19`; seis linhas por unidade bastam). Ou, depois do passo 7.4-1, pela tela do admin.
+3. **Recarregar configuração**. O **Verificar sistema** mostra ⚠️ para linha errada (unidade fora da aba Unidades, período fora do formato, número inválido, período repetido), com o número da linha.
+
+### 7.3 Roteiro do RH (computador)
+
+| # | O que fazer | Esperado (aceite) |
+|---|---|---|
+| 1 | Entrar pelo endereço do RH da empresa A | Abre na aba **Painel**: "Avisos" no topo com a contagem de abertos; filtros de período e unidade; a frase de cobertura ("N de M atestados com dias · K ainda não conferidos pela médica") |
+| 2 | Conferir os números à mão com os casos de teste | Atestados contam no mês de início; um atestado que cruza o mês põe os dias nos dois meses; dois atestados sobrepostos da mesma pessoa contam os dias uma vez; declaração não soma dias; caso encerrado não aparece. Taxa = dias ÷ soma, dia a dia, dos colaboradores ativos |
+| 3 | **Linha de base × operação** | Uma figura por unidade: meses da linha de base em cinza, meses de operação em roxo, marco "entrada", linhas de média (tracejada) e mediana (pontilhada) com o número na ponta, variação em % dos meses fechados; o mês atual com `*` e sem variação. "Semana" troca para a linha de base semanal (ou diz que não foi informada) |
+| 4 | Trocar o período e a unidade | Tudo muda na hora, sem "Carregando" |
+| 5 | Abrir **Avisos** → **Marcar como resolvido** (dois cliques) | Vira "Resolvido por {seu nome} em {data}". Na aba Avisos do Estado, colunas Resolvido por/em preenchidas; nada apagado. O RH não vê avisos do admin (ex.: "CPF em outra empresa") nem de outra empresa |
+| 6 | Aba **Casos** | "Enviou e não agendou" no topo, quem espera há mais tempo primeiro, com dias parado, lembretes e "Faltou 1 vez"/"Cancelou"/"Conflito de cadastro". Abaixo, os documentos com filtros. Atestado divergente sem parecer aparece como **"Em análise pela médica"**; CID e dias com "conferido" ou "não conferido" |
+| 7 | Clicar no ícone de PDF do atestado e do parecer | O documento aparece desenhado na tela, com "Baixar". Aba Eventos dos logs: "Abertura de atestado" e "Abertura de parecer" com o seu nome |
+| 8 | Aba **Colaboradores** | Novas colunas Atestados, Dias (sobrepostos uma vez), Último caso e Parecer (ícone abre o vigente). **Exportar CSV** baixa a lista filtrada; abra no Excel: acentos certos e um nome começando com `=` aparece como texto |
+| 9 | Ferramentas do navegador → Rede → resposta de `gestao.painel` | Sem CPF, nascimento, motivo da autenticidade, alertas de leitura, nem nada da empresa B |
+| 10 | **Sair** | Volta ao login, sem nenhum dado na página |
+
+### 7.4 Roteiro do admin (computador)
+
+| # | O que fazer | Esperado (aceite) |
+|---|---|---|
+| 1 | Abrir `/admin/` | Abre na aba **Painel**, com "Empresa: Todas" no topo e todos os avisos (inclusive os gerais, "Todas"). Escolher uma empresa filtra painel, casos e avisos na hora |
+| 2 | Aba **Linha de base**: escolher empresa e unidade, **Período** `2026-05`, **Atestados** `20` → **Salvar período** | "Período salvo"; a tabela e a média/mediana mudam; a linha aparece na aba LinhaBase (período como texto) e o evento "Linha de base" fica no log com o valor anterior. Período `julho` mostra o erro embaixo do campo |
+| 3 | Aba **Casos** → **Gerenciar** num caso em "falta agendar" → motivo **Envio duplicado** → **Encerrar caso** (dois cliques) | "Caso encerrado"; o caso some de "Enviou e não agendou" e fica "Encerrado"; nenhum lembrete no dia seguinte; consulta marcada (se houver e não for de outro caso) cancelada no AgendaZap |
+| 4 | **Gerenciar** outro caso → Tipo **Declaração de comparecimento** com motivo | Caso vira Declaração e entra em "Declarações identificadas" no dashboard |
+| 5 | Abas **Colaboradores** e **Cadastro** | Iguais às do RH, com o seletor de empresa próprio e as colunas dos casos |
+
+### 7.5 Limpar
+
+1. Remova pela tela do admin os períodos de linha de base de teste, se não forem os reais.
 2. `teste.ativo = nao` e **Recarregar configuração**, quando terminar.
 
 ## Se algo não sair como esperado

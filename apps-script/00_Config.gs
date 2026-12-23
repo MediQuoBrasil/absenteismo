@@ -7,9 +7,9 @@
  * Fonte: a planilha de configuração que hospeda este script. Validadas: `Parametros`, `Empresas`
  * (códigos de endereço, nome, aparência e tema), `Temas` e `Acessos` (Incremento 1), `Unidades`
  * (Incremento 2), no Incremento 3, serviço e atendente da consulta de cada empresa, `Textos` e
- * `Plataformas`, no Incremento 4, `Alertas` (lembretes) e, no Incremento 5, `Médicos MediQuo`
- * (8.3, 34_MedicosMediQuo.gs, no mesmo cache); as demais abas ganham validação nos
- * incrementos que as usam. Erro em Parametros ou nos códigos de endereço para
+ * `Plataformas`, no Incremento 4, `Alertas` (lembretes), no Incremento 5, `Médicos MediQuo`
+ * (8.3, 34_MedicosMediQuo.gs, no mesmo cache) e, no Incremento 7, `LinhaBase` (6.8, 62_LinhaBase.gs).
+ * Erro em Parametros ou nos códigos de endereço para
  * a operação (ConfigError). Tema, acesso ou unidade inválidos não param: a linha fica de fora (ou
  * vale MediQuo) e vira aviso em `config.avisos`, mostrado na verificação e na tela do admin.
  *
@@ -162,6 +162,7 @@ const normalizarCodigoEndereco = (valor) => normalizarEspacos(valor).toLowerCase
  * @property {Plataforma[]} plataformas                  Linhas válidas da aba Plataformas.
  * @property {AlertaConfig[]} alertas                    Linhas válidas da aba Alertas (lembretes, 7.5).
  * @property {MedicoMediquo[]} medicos                   Aba Médicos MediQuo (8.3). Nunca vai ao navegador.
+ * @property {Record<string, LinhaBaseItem[]>} linhaBase  Aba LinhaBase por ID de empresa (6.8).
  * @property {string[]} avisos                           Linhas ignoradas ou que valem MediQuo, sem dado pessoal.
  */
 
@@ -177,6 +178,7 @@ const normalizarCodigoEndereco = (valor) => normalizarEspacos(valor).toLowerCase
  * @property {Array<Array<string>>} [plataformas] Linhas da aba Plataformas (8 colunas). Ausente = plataformas padrão.
  * @property {Array<Array<string>>} [alertas]   Linhas da aba Alertas (7 colunas). Ausente = nenhum alerta.
  * @property {Array<Array<string>>} [medicos]   Linhas da aba Médicos MediQuo (2 colunas). Ausente = nenhum.
+ * @property {Array<Array<string>>} [linhaBase] Linhas da aba LinhaBase (6 colunas). Ausente = nenhuma.
  */
 
 /* ───────────────────────── Leitores de valor (puros) ───────────────────────── */
@@ -402,6 +404,7 @@ const validarConfig = (bruta) => {
   const { plataformas, avisos: avisosPlataformas } = lerPlataformasConfig(bruta.plataformas);
   const { alertas, avisos: avisosAlertas } = lerAlertasConfig(bruta.alertas, empresas, lembrete.fim);
   const { medicos, avisos: avisosMedicos } = lerMedicosConfig(bruta.medicos);
+  const { linhaBase, avisos: avisosLinhaBase } = lerLinhaBaseConfig(bruta.linhaBase || [], empresas, unidades);
   return {
     planilhas: {
       estadoId: lerIdDriveConfig(p, C.estadoId),
@@ -434,10 +437,11 @@ const validarConfig = (bruta) => {
     plataformas,
     alertas,
     medicos,
+    linhaBase,
     avisos: [
       ...avisosTemas, ...avisosEmpresas, ...avisosAcessos, ...avisosUnidades, ...avisosDaAgenda(empresas, enderecos),
       ...avisosTextos, ...avisosPlataformas, ...avisosAlertas, ...avisosDosLembretes(empresas, enderecos, alertas),
-      ...avisosMedicos,
+      ...avisosMedicos, ...avisosLinhaBase,
     ],
   };
 };
@@ -504,6 +508,7 @@ const lerConfigDasPlanilhas = () => {
     plataformas: lerCorpoAbaConfig(ss, ABAS_CONFIG.PLATAFORMAS),
     alertas: lerCorpoAbaConfig(ss, ABAS_CONFIG.ALERTAS),
     medicos: lerCorpoAbaConfig(ss, ABAS_CONFIG.MEDICOS),
+    linhaBase: lerCorpoAbaConfig(ss, ABAS_CONFIG.LINHA_BASE),
   });
   const ids = idsDoModo(config);
   abrirPlanilhaConfigurada(ids.estadoId, 'planilha de Estado do modo atual');

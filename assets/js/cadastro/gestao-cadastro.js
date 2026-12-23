@@ -25,12 +25,16 @@ import ligarCadastro from './cadastro-view.js';
  * @property {import('../ui/abas.js').Abas} abas
  * @property {string} abaColaboradores  ID do painel da aba Colaboradores.
  * @property {string} abaCadastro       ID do painel da aba Cadastro.
+ * @property {{resumo: (empresa: string, id: string) => (import('../painel/casos-gestao.js').ResumoColaborador|null|undefined),
+ *   agora: () => number, abrirParecer: (caso: import('../saude/painel-saude.js').CasoTela) => void}} [painel]
+ *   Resumo dos casos vindo do painel (Incremento 7). RH: empresa ''.
  */
 
 /**
  * @typedef {Object} GestaoCadastro
  * @property {(estado: {unidades?: Unidade[], empresas?: EmpresaAdmin[]}) => void} abrir  A cada login.
  * @property {(idAba: string) => void} aoMostrarAba
+ * @property {() => void} resumoMudou  O painel carregou de novo: redesenha as colunas dos casos.
  */
 
 /**
@@ -83,6 +87,10 @@ const ligarGestaoCadastro = (opcoes) => {
         return { ok: false, mensagem: contexto.mensagemDaFalha(erro, 'cadastro.inativar') };
       }
     },
+    resumo: opcoes.painel ? (id) => opcoes.painel.resumo(estado.empresa, id) : undefined,
+    agora: opcoes.painel ? opcoes.painel.agora : undefined,
+    abrirParecer: opcoes.painel ? opcoes.painel.abrirParecer : undefined,
+    nomeArquivo: () => `colaboradores-${new Date().toISOString().slice(0, 10)}.csv`,
   });
 
   const cadastro = ligarCadastro({
@@ -158,6 +166,7 @@ const ligarGestaoCadastro = (opcoes) => {
     aoMostrarAba: (id) => {
       if (id === opcoes.abaColaboradores && estado.desatualizada) carregarLista();
     },
+    resumoMudou: () => lista.redesenhar(),
   });
 };
 

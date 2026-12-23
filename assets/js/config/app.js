@@ -22,7 +22,7 @@
 
 /** @type {Readonly<AppConfig>} */
 export const APP_CONFIG = Object.freeze({
-  versaoFrontend: '0.7.0',
+  versaoFrontend: '0.8.0',
   gasUrl: 'https://script.google.com/macros/s/AKfycbwte7Jhi3rgxdGZ4IrrObJmZJLLdv7xt3XFT6kTY5yaQAduOmwSk-_XJfggaYKkVErMIg/exec',
   timeoutMs: 25 * 1000,
   corpoMaxChars: 7 * 1024 * 1024,

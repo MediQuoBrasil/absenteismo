@@ -64,6 +64,7 @@ const SENTINELAS_DE_ARQUIVO = Object.freeze([
   ['54_Reconciliacao', () => typeof planejarReconciliacao],
   ['60_Avisos', () => typeof gravarAvisos],
   ['61_Painel', () => typeof montarListaDaEmpresa],
+  ['62_LinhaBase', () => typeof lerLinhaBaseConfig],
   ['70_LogNegocio', () => typeof registrarEvento],
   ['71_LogTecnico', () => typeof logTecnico],
   ['72_LogCliente', () => typeof acaoLogCliente],
@@ -79,6 +80,7 @@ const SENTINELAS_DE_ARQUIVO = Object.freeze([
   ['94_Cid11', () => typeof chamarOms],
   ['95_TestesLeitura', () => typeof testesIncremento5],
   ['96_TestesMedica', () => typeof testesIncremento6],
+  ['97_TestesPainel', () => typeof testesIncremento7],
 ]);
 
 /**

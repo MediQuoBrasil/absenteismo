@@ -78,13 +78,13 @@ export const LISTAS_FICTICIAS = Object.freeze([
     desde: Date.UTC(2026, 0, 1, 3),
     colaboradores: [
       {
-        id: 'c1', nome: 'Marina Alves', unidade: 'Centro', ativo: true, idade: 36, telefone: '(34) 99775-8727',
+        id: 'c1', nome: 'Marina Alves', unidade: 'Centro', ativo: true, idade: 36, telefone: '(34) 90000-0001',
       },
       {
-        id: 'c2', nome: 'Bruno Teles', unidade: 'Centro', ativo: true, idade: 41, telefone: '(34) 99775-8728',
+        id: 'c2', nome: 'Bruno Teles', unidade: 'Centro', ativo: true, idade: 41, telefone: '(34) 90000-0002',
       },
       {
-        id: 'c4', nome: 'Carla Nunes', unidade: 'Norte', ativo: true, idade: 29, telefone: '(34) 99775-8730',
+        id: 'c4', nome: 'Carla Nunes', unidade: 'Norte', ativo: true, idade: 29, telefone: '(34) 90000-0004',
       },
     ],
     casos: [
@@ -103,7 +103,7 @@ export const LISTAS_FICTICIAS = Object.freeze([
     unidades: ['Matriz'],
     desde: Date.UTC(2026, 0, 1, 3),
     colaboradores: [{
-      id: 'c1', nome: 'Sofia Kraus', unidade: 'Matriz', ativo: true, idade: 27, telefone: '(51) 99775-8729',
+      id: 'c1', nome: 'Sofia Kraus', unidade: 'Matriz', ativo: true, idade: 27, telefone: '(51) 90000-0003',
     }],
     casos: [
       casoLista({

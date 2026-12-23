@@ -132,7 +132,7 @@ const lerDataIso = (valor) => {
 const telefoneE164 = (digitos) => `55${digitos}`;
 
 /**
- * Telefone mascarado para relatórios (`(34) •••••-8727`).
+ * Telefone mascarado para relatórios (`(34) •••••-0001`).
  * @param {string} digitos
  * @returns {string}
  */

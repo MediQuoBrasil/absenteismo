@@ -53,20 +53,20 @@ export const suitePlanilha = suite('Planilha do cadastro (.xlsx e .csv)', [
     afirmarIgual(leitura.ok, true, 'leu');
     const [marina, jose, fulano] = leitura.linhas;
     afirmarIgual(`${marina.linha}|${marina.nome}|${marina.cpf}|${marina.nascimento}|${marina.telefone}|${marina.unidade}`,
-      '2|Marina Alves|1234567890|1990-03-05|34997758727|Centro', 'linha 2');
+      '2|Marina Alves|1234567890|1990-03-05|34900000001|Centro', 'linha 2');
     afirmarIgual(`${jose.linha}|${jose.nome}|${jose.cpf}|${jose.nascimento}|${jose.telefone}`,
       '3|José da Conceição|390.533.447-05|21/07/1988|(34) 99775-1111', 'linha 3');
     afirmarIgual(`${leitura.linhas.length}|${fulano.linha}|${fulano.telefone}`, '3|5|', 'linha vazia fora; número da linha mantido');
     afirmarIgual(leitura.ignoradas.join(), 'Observações', 'coluna extra');
   }],
   ['CSV do Excel brasileiro: `;`, Windows-1252 e coluna vazia no meio', async () => {
-    const csv = 'Unidade;CPF;;Nome completo;Data de nascimento;Telefone\r\nCentro;1234567890;;Conceição Gonçalves;05/03/1990;34997758727\r\n';
+    const csv = 'Unidade;CPF;;Nome completo;Data de nascimento;Telefone\r\nCentro;1234567890;;Conceição Gonçalves;05/03/1990;34900000001\r\n';
     const leitura = await cadastroDoCsv(windows1252(csv));
     const [l] = leitura.linhas;
-    afirmarIgual(`${l.nome}|${l.cpf}|${l.telefone}|${l.unidade}`, 'Conceição Gonçalves|1234567890|34997758727|Centro', 'linha');
+    afirmarIgual(`${l.nome}|${l.cpf}|${l.telefone}|${l.unidade}`, 'Conceição Gonçalves|1234567890|34900000001|Centro', 'linha');
   }],
   ['CSV com `,`, UTF-8 com BOM, aspas e vírgula dentro do nome', async () => {
-    const csv = '\uFEFFNome completo,CPF,Data de nascimento,Telefone,Unidade\n"Silva, Ana ""Aninha""",012.345.678-90,05/03/1990,(34) 99775-8727,Norte\n\n';
+    const csv = '\uFEFFNome completo,CPF,Data de nascimento,Telefone,Unidade\n"Silva, Ana ""Aninha""",012.345.678-90,05/03/1990,(34) 90000-0001,Norte\n\n';
     const leitura = await cadastroDoCsv(utf8(csv));
     afirmarIgual(leitura.linhas.length, 1, 'uma pessoa');
     afirmarIgual(`${leitura.linhas[0].nome}|${leitura.linhas[0].linha}`, 'Silva, Ana "Aninha"|2', 'aspas');
@@ -102,7 +102,7 @@ export const suitePlanilha = suite('Planilha do cadastro (.xlsx e .csv)', [
   ['Modelo: CSV com `;`, BOM e os cinco títulos, lido de volta pelo próprio leitor', async () => {
     const modelo = modeloCsv();
     afirmarIgual(modelo.startsWith('\uFEFFNome completo;CPF;Data de nascimento;Telefone;Unidade'), true, 'títulos');
-    const tabela = await lerTabela('modelo.csv', utf8(`${modelo}Ana;12345678909;01/01/1990;34997758727;Centro\r\n`));
+    const tabela = await lerTabela('modelo.csv', utf8(`${modelo}Ana;12345678909;01/01/1990;34900000001;Centro\r\n`));
     afirmarIgual(linhasDoCadastro(tabela).ok, true, 'relido');
   }],
 ]);
@@ -110,7 +110,7 @@ export const suitePlanilha = suite('Planilha do cadastro (.xlsx e .csv)', [
 /** Lista fictícia. */
 const LISTA = [
   {
-    id: 'c1', nome: 'Marina Álves', cpf: '01234567890', nascimento: '1990-03-05', telefone: '34997758727', unidade: 'Centro', ativo: true, inativoDesde: '',
+    id: 'c1', nome: 'Marina Álves', cpf: '01234567890', nascimento: '1990-03-05', telefone: '34900000001', unidade: 'Centro', ativo: true, inativoDesde: '',
   },
   {
     id: 'c2', nome: 'Paulo Reis', cpf: '39053344705', nascimento: '1988-07-21', telefone: '34997751111', unidade: 'Norte', ativo: false, inativoDesde: '2027-02-28',
@@ -128,9 +128,9 @@ export const suiteCadastroTela = suite('Colaboradores e cadastro manual', [
   }],
   ['Formulário: confere antes de enviar e manda CPF e telefone só com dígitos e a data em ISO', () => {
     const ok = lerFormularioColaborador({
-      nome: ' Marina  Alves ', cpf: '012.345.678-90', nascimento: '05/03/1990', telefone: '(34) 99775-8727', unidade: 'Centro',
+      nome: ' Marina  Alves ', cpf: '012.345.678-90', nascimento: '05/03/1990', telefone: '(34) 90000-0001', unidade: 'Centro',
     });
-    afirmarIgual(ok.ok ? JSON.stringify(ok.dados) : '', '{"nome":"Marina Alves","cpf":"01234567890","nascimento":"1990-03-05","telefone":"34997758727","unidade":"Centro"}', 'dados');
+    afirmarIgual(ok.ok ? JSON.stringify(ok.dados) : '', '{"nome":"Marina Alves","cpf":"01234567890","nascimento":"1990-03-05","telefone":"34900000001","unidade":"Centro"}', 'dados');
     const ruim = lerFormularioColaborador({
       nome: '', cpf: '123.456.789-00', nascimento: '31/02/1990', telefone: '(34) 3222-1111', unidade: '',
     });
@@ -151,7 +151,7 @@ export const suiteCadastroTela = suite('Colaboradores e cadastro manual', [
     })), true, 'resumo');
   }],
   ['Máscara do celular e data para a tela', () => {
-    afirmarIgual(formatarTelefone('34997758727'), '(34) 99775-8727', 'completo');
+    afirmarIgual(formatarTelefone('34900000001'), '(34) 90000-0001', 'completo');
     afirmarIgual(formatarTelefone('349'), '(34) 9', 'parcial');
     afirmarIgual(formatarTelefone(''), '', 'vazio');
     afirmarIgual(dataIsoParaBr('2027-02-28'), '28/02/2027', 'data');

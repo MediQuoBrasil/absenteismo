@@ -9,6 +9,18 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap">
 <link rel="stylesheet" href="/assets/css/style.css">
+<script type="importmap">
+{
+  "imports": {
+    "pdfjs-dist": "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs",
+    "tesseract.js": "https://cdn.jsdelivr.net/npm/tesseract.js@6.0.1/dist/tesseract.esm.min.js"
+  },
+  "integrity": {
+    "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs": "sha384-+0ti2moQlmLN7WZHE2RHIf5lV8hHxhxEalN0il3YZceG26fUPyOkR0hp9daxk1i7",
+    "https://cdn.jsdelivr.net/npm/tesseract.js@6.0.1/dist/tesseract.esm.min.js": "sha384-C+b3kNXqc/kbk8HRFKxpQIN52IuwyPg1zTyLFtZb3cvnSIRHL6+4p+cwjkQA/jLS"
+  }
+}
+</script>
 <script type="module" src="/assets/js/admin/main.js"></script>
 </head>
 <body>
@@ -19,6 +31,10 @@
   <symbol id="i-cadeado" viewBox="0 0 24 24"><path d="M6 11h12v10H6zM8 11V8a4 4 0 0 1 8 0v3"/></symbol>
   <symbol id="i-envio" viewBox="0 0 24 24"><path d="M12 16V4m0 0L7 9m5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></symbol>
   <symbol id="i-baixar" viewBox="0 0 24 24"><path d="M12 4v12m0 0-5-5m5 5 5-5M4 20h16"/></symbol>
+  <symbol id="i-agenda" viewBox="0 0 24 24"><path d="M4 6h16v14H4zM4 10h16M8 3v4m8-4v4"/></symbol>
+  <symbol id="i-pdf" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6zM14 3v4h4M9 13h6M9 17h6"/></symbol>
+  <symbol id="i-doc" viewBox="0 0 24 24"><path d="M6 3h12v18H6zM9 8h6M9 12h6M9 16h3"/></symbol>
+  <symbol id="i-sino" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 1 1 12 0v5l2 2H4zM10 21h4"/></symbol>
 </svg>
 <div class="faixa-teste" id="faixaTeste" hidden>Modo teste</div>
 
@@ -55,16 +71,44 @@
 <div id="telaAdmin" hidden>
   <header class="topo"><div class="topo-marca"><img data-logo src="/assets/img/logo-mediquo.png" alt="MediQuo" width="124" height="26"></div><div class="topo-info"><span id="adminNome">Administração</span><button class="botao botao-texto" id="adminSair" type="button">Sair</button></div></header>
   <main class="pagina pagina-larga">
+    <!-- Empresa do painel, dos casos e dos avisos (a lista das empresas vem de uma chamada só) -->
+    <div class="filtros filtros-curto"><div class="campo"><label for="aEmpresa">Empresa</label><select id="aEmpresa"><option value="">Todas</option></select></div></div>
+    <!-- 6.7: todos os avisos, com a empresa -->
+    <details class="avisos" id="adminAvisos" open hidden></details>
+    <div id="adminPainelStatus"></div>
     <div class="abas" role="tablist" aria-label="Seções do admin">
-      <button class="aba" role="tab" type="button" aria-selected="true" aria-controls="admin-acessos">Acessos</button>
-      <button class="aba" role="tab" type="button" aria-selected="false" aria-controls="admin-sessoes" tabindex="-1">Sessões</button>
+      <button class="aba" role="tab" type="button" aria-selected="true" aria-controls="admin-painel">Painel</button>
+      <button class="aba" role="tab" type="button" aria-selected="false" aria-controls="admin-casos" tabindex="-1">Casos</button>
       <button class="aba" role="tab" type="button" aria-selected="false" aria-controls="admin-colaboradores" tabindex="-1">Colaboradores</button>
       <button class="aba" role="tab" type="button" aria-selected="false" aria-controls="admin-cadastro" tabindex="-1">Cadastro</button>
+      <button class="aba" role="tab" type="button" aria-selected="false" aria-controls="admin-linha-base" tabindex="-1">Linha de base</button>
+      <button class="aba" role="tab" type="button" aria-selected="false" aria-controls="admin-acessos" tabindex="-1">Acessos</button>
+      <button class="aba" role="tab" type="button" aria-selected="false" aria-controls="admin-sessoes" tabindex="-1">Sessões</button>
       <button class="aba" role="tab" type="button" aria-selected="false" aria-controls="admin-aparencia" tabindex="-1">Aparência</button>
       <button class="aba" role="tab" type="button" aria-selected="false" aria-controls="admin-sistema" tabindex="-1">Sistema</button>
     </div>
 
-    <div class="painel-aba" id="admin-acessos" role="tabpanel">
+    <!-- Atestado e parecer na tela (pdf.js), com download; nada fica guardado no navegador -->
+    <section class="cartao" id="visualizador" hidden>
+      <div class="linha"><h2 id="visualizadorTitulo">Documento</h2><span class="acoes"><a class="botao botao-2" id="btnBaixar" download><svg class="ic" aria-hidden="true"><use href="#i-baixar"/></svg>Baixar</a><button class="botao botao-texto" id="btnFecharVisualizador" type="button">Fechar</button></span></div>
+      <div id="visualizadorStatus"></div>
+      <div class="paginas" id="visualizadorPaginas" hidden></div>
+      <pre class="texto-documento" id="visualizadorTexto" hidden></pre>
+    </section>
+
+    <!-- 6.5: dashboard (empresa escolhida no topo, ou todas) -->
+    <div class="painel-aba" id="admin-painel" role="tabpanel"></div>
+
+    <!-- 6.3 e 7.4: casos, com encerrar e mudar o tipo -->
+    <div class="painel-aba" id="admin-casos" role="tabpanel" hidden>
+      <div id="adminGerenciar" hidden></div>
+      <div class="painel-aba" id="adminCasosLista"></div>
+    </div>
+
+    <!-- 6.8: linha de base por empresa e unidade -->
+    <div class="painel-aba" id="admin-linha-base" role="tabpanel" hidden></div>
+
+    <div class="painel-aba" id="admin-acessos" role="tabpanel" hidden>
       <section class="cartao">
         <div class="linha"><h2>CPFs bloqueados</h2><button class="botao botao-2" id="btnAtualizarBloqueados" type="button">Atualizar</button></div>
         <p class="apoio">Bloqueados depois de 3 tentativas erradas. Só o admin desbloqueia. O bloqueio não derruba quem já está com a sessão aberta.</p>
@@ -100,10 +144,10 @@
       </section>
     </div>
 
-    <!-- 6.2 e 6.4: colaboradores (Incremento 2: cadastro; atestados e parecer chegam com o painel) -->
+    <!-- 6.2 e 6.4: colaboradores, com o resumo dos casos e exportação CSV -->
     <div class="painel-aba" id="admin-colaboradores" role="tabpanel" hidden>
       <section class="cartao">
-        <div class="linha"><h2>Colaboradores</h2><span class="acoes"><button class="botao" id="btnIncluirColaborador" type="button">Incluir colaborador</button></span></div>
+        <div class="linha"><h2>Colaboradores</h2><span class="acoes"><button class="botao botao-2" id="btnExportarColaboradores" type="button"><svg class="ic" aria-hidden="true"><use href="#i-baixar"/></svg>Exportar CSV</button><button class="botao" id="btnIncluirColaborador" type="button">Incluir colaborador</button></span></div>
         <div class="filtros">
           <div class="campo"><label for="colabEmpresa">Empresa</label><select id="colabEmpresa"></select></div>
           <div class="campo"><label for="colabBusca">Buscar</label><input id="colabBusca" type="search" autocomplete="off" placeholder="Nome ou CPF"></div>
@@ -113,7 +157,7 @@
         <p class="subtitulo" id="colabContagem" role="status"></p>
         <div id="colabStatus"></div>
         <div class="rolagem"><table>
-          <thead><tr><th>Nome</th><th>CPF</th><th>Unidade</th><th>Telefone</th><th>Cadastro</th><th><span class="sr">Ações</span></th></tr></thead>
+          <thead><tr><th>Nome</th><th>CPF</th><th>Unidade</th><th>Telefone</th><th>Cadastro</th><th class="num">Atestados</th><th class="num">Dias</th><th>Último caso</th><th>Parecer</th><th><span class="sr">Ações</span></th></tr></thead>
           <tbody id="tabelaColaboradores"></tbody>
         </table></div>
         <p class="subtitulo">Inativar encerra o acesso e os lembretes da pessoa. Não é possível com atestado em andamento (falta agendar ou consulta marcada).</p>
@@ -126,7 +170,7 @@
       <section class="cartao">
         <div class="linha"><h2>Importar planilha</h2><button class="botao botao-2" id="btnModelo" type="button"><svg class="ic" aria-hidden="true"><use href="#i-baixar"/></svg>Baixar modelo</button></div>
         <label class="envio"><input class="sr" id="arquivoPlanilha" type="file" accept=".xlsx,.csv"><svg class="ic" aria-hidden="true"><use href="#i-envio"/></svg><strong>Escolher a planilha</strong><span class="apoio">.xlsx ou .csv · Nome completo, CPF, Data de nascimento, Telefone, Unidade</span></label>
-        <p class="subtitulo">As colunas são lidas pelo nome do cabeçalho: coluna vazia, extra ou fora de ordem não atrapalha. Reenviar atualiza, nunca duplica nem apaga. Telefone: celular com WhatsApp, DDD + número (ex.: 34997758727).</p>
+        <p class="subtitulo">As colunas são lidas pelo nome do cabeçalho: coluna vazia, extra ou fora de ordem não atrapalha. Reenviar atualiza, nunca duplica nem apaga. Telefone: celular com WhatsApp, DDD + número (ex.: 34900000001).</p>
         <div id="planilhaStatus"></div>
       </section>
       <section class="cartao" id="conferencia" hidden>
@@ -153,7 +197,7 @@
             <div class="campo"><label for="mNome">Nome completo</label><input id="mNome" autocomplete="off" aria-describedby="mNomeErro"><small id="mNomeErro" data-erro hidden></small></div>
             <div class="campo"><label for="mCpf">CPF</label><input id="mCpf" autocomplete="off" inputmode="numeric" placeholder="000.000.000-00" maxlength="14" aria-describedby="mCpfErro"><small id="mCpfErro" data-erro hidden></small></div>
             <div class="campo"><label for="mNasc">Data de nascimento</label><input id="mNasc" autocomplete="off" inputmode="numeric" placeholder="dd/mm/aaaa" maxlength="10" aria-describedby="mNascErro"><small id="mNascErro" data-erro hidden></small></div>
-            <div class="campo"><label for="mTel">Celular com DDD (WhatsApp)</label><input id="mTel" autocomplete="off" inputmode="numeric" placeholder="(34) 99775-8727" maxlength="15" aria-describedby="mTelErro"><small id="mTelErro" data-erro hidden></small></div>
+            <div class="campo"><label for="mTel">Celular com DDD (WhatsApp)</label><input id="mTel" autocomplete="off" inputmode="numeric" placeholder="(34) 90000-0001" maxlength="15" aria-describedby="mTelErro"><small id="mTelErro" data-erro hidden></small></div>
             <div class="campo"><label for="mUnidade">Unidade</label><select id="mUnidade" aria-describedby="mUnidadeErro"><option value="">Escolha</option></select><small id="mUnidadeErro" data-erro hidden></small></div>
           </div>
           <div id="formStatus"></div>
